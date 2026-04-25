@@ -1,0 +1,30 @@
+# python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# virtual env
+.venv/
+venv/
+
+# datasets
+data/
+*.h5
+
+# checkpoints
+checkpoints/
+*.pt
+*.pth
+
+# wandb
+wandb/
+
+# mac
+.DS_Store
+
+# vscode
+.vscode/
+
+# logs
+*.log

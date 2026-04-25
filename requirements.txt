@@ -1,0 +1,12 @@
+torch
+torchvision
+numpy
+scipy
+h5py
+tqdm
+pyyaml
+wandb
+matplotlib
+opencv-python
+pandas
+jupyter

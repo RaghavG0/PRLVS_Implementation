@@ -1,0 +1,35 @@
+dataset: summe
+h5_path: data/eccv16_dataset_summe_google_pool5.h5
+
+K: 10
+feat_dim: 1024
+hidden_dim: 256
+
+epochs: 300
+lr: 0.00001
+weight_decay: 0.00001
+gamma: 0.99
+
+T: 50
+E_c: 10
+
+seed: 42
+project_name: PRLVS
+use_wandb: truedataset: summe
+h5_path: data/eccv16_dataset_summe_google_pool5.h5
+
+K: 10
+feat_dim: 1024
+hidden_dim: 256
+
+epochs: 300
+lr: 0.00001
+weight_decay: 0.00001
+gamma: 0.99
+
+T: 50
+E_c: 10
+
+seed: 42
+project_name: PRLVS
+use_wandb: true

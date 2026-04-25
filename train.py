@@ -215,7 +215,7 @@ def main():
             "epoch": epoch,
             "train/avg_loss": train_info["avg_loss"],
             "train/avg_r_v": train_info["avg_r_v"],
-            "train/mode": 0 if train_info["mode"] == "horizontal" else 1,
+            "train/avg_r_h": train_info["avg_r_h"],
         }
 
         if use_wandb:
@@ -232,8 +232,8 @@ def main():
             print(
                 f"[Epoch {epoch+1:03d}] "
                 f"loss={train_info['avg_loss']:.4f} | "
+                f"rh={train_info['avg_r_h']:.4f} | "
                 f"rv={train_info['avg_r_v']:.4f} | "
-                f"mode={train_info['mode']} | "
                 f"F-score={fscore:.2f}%"
             )
 

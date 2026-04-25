@@ -65,10 +65,9 @@ class PRLVSTrainer:
             weight_decay=weight_decay,
         )
 
-        self._apply_freeze()
 
-    def _apply_freeze(self):
-        if self.mode == "horizontal":
+    def _apply_freeze(self, mode):
+        if mode == "horizontal":
             for p in self.h_policy.parameters():
                 p.requires_grad = True
             for p in self.v_policy.parameters():
@@ -86,7 +85,9 @@ class PRLVSTrainer:
                 if self.mode == "horizontal"
                 else "horizontal"
             )
-            self._apply_freeze()
+
+        # apply current mode freeze
+        self._apply_freeze(self.mode)
 
     def _discounted_returns(self, rewards, bootstrap=0.0):
         R = bootstrap
@@ -227,6 +228,12 @@ class PRLVSTrainer:
 
         self.optimizer.step()
 
+        for p in self.h_policy.parameters():
+            p.requires_grad = True
+
+        for p in self.v_policy.parameters():
+            p.requires_grad = True
+
         info = {
             "loss": float(loss.item()),
             "mode": self.mode,
@@ -245,6 +252,7 @@ class PRLVSTrainer:
 
         losses = []
         rv_list = []
+        rh_list = []
 
         for sample in dataset:
             features = sample["features"].cpu().numpy()
@@ -269,10 +277,12 @@ class PRLVSTrainer:
 
             losses.append(info["loss"])
             rv_list.append(info["avg_r_v"])
+            rh_list.append(info["avg_r_h"])
 
         return {
             "avg_loss": float(np.mean(losses)) if losses else 0.0,
             "avg_r_v": float(np.mean(rv_list)) if rv_list else 0.0,
+            "avg_r_h": float(np.mean(rh_list)) if rh_list else 0.0,
             "mode": self.mode,
         }
 

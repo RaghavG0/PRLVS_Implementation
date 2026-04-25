@@ -1,12 +1,12 @@
 torch
 torchvision
-numpy
+numpy<2
 scipy
 h5py
 tqdm
 pyyaml
 wandb
 matplotlib
-opencv-python
+opencv-python==4.10.0.84
 pandas
 jupyter

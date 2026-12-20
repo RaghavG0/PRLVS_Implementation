@@ -212,7 +212,7 @@ def main():
         if n in summary["random"]:
             yv = summary["random"][n]["f_score_mean"]
             ax.axhline(yv, color=GRAY, ls=ls, lw=1.2)
-            ax.annotate(f"{RANDOMS[n]} {yv:.1f}", (len(complete) - 0.5, yv), xytext=(0, 3), textcoords="offset points", fontsize=8, color=TEXT2, ha="right")
+            ax.annotate(f"{RANDOMS[n]} {yv:.1f}", (-0.45, yv), xytext=(0, 3), textcoords="offset points", fontsize=8, color=TEXT2, ha="left")
     ax.set_xticks(range(len(complete)), labels, fontsize=9)
     ax.set_xlim(-0.5, len(complete) - 0.5)
     ax.set_ylabel("F-score (%)", color=TEXT2)
@@ -238,6 +238,24 @@ def main():
     style(ax)
     fig.tight_layout()
     fig.savefig(plots / "variance.png")
+    plt.close(fig)
+
+    # training curves: mean training reward of the vertical policy (label-free), 10-epoch moving average
+    fig, axes = plt.subplots(1, 2, figsize=(9, 3.4), dpi=150)
+    for i, n in enumerate(complete):
+        grid, _ = load(results, n, seeds, folds)
+        for ax, key in ((axes[0], "mean_r_v"), (axes[1], "episode_len")):
+            curve = np.mean([[h[key] for h in g["history"]] for g in grid.values()], axis=0)
+            smooth = np.convolve(curve, np.ones(10) / 10, mode="valid")
+            ax.plot(np.arange(10, len(curve) + 1), smooth, color=colors[i], lw=2, label=labels[i])
+    axes[0].set_title("Training r_v per step (mean of 15 runs)", fontsize=10, color=TEXT, loc="left")
+    axes[1].set_title("Training episode length (steps)", fontsize=10, color=TEXT, loc="left")
+    for ax in axes:
+        ax.set_xlabel("epoch", color=TEXT2)
+        style(ax)
+    axes[0].legend(frameon=False, fontsize=8)
+    fig.tight_layout()
+    fig.savefig(plots / "training_curves.png")
     plt.close(fig)
 
     # time

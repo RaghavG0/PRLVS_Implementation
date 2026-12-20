@@ -71,3 +71,22 @@ def test_attention_encoders_see_positions():
     o1 = obs()
     o2 = Observation(o1.feats, o1.positions * 2, o1.video)
     assert torch.allclose(h(o1)[0], h(o2)[0])
+
+
+def test_cross_attention_cache_is_invalidated_by_updates():
+    from src.config import Config
+
+    torch.manual_seed(0)
+    h, _ = build_policies(Config(encoder="cross_attention"))
+    o = obs()
+    with torch.no_grad():
+        a = h(o)[0]
+        assert torch.allclose(a, h(o)[0])  # cached path equals fresh path
+        h.encoder.proj.weight.add_(0.01)  # in-place change, like an optimiser step
+        b = h(o)[0]
+    with torch.enable_grad():
+        c = h(o)[0]
+    assert not torch.allclose(a, b) and torch.allclose(b, c, atol=1e-6)
+    o2 = Observation(o.feats, o.positions, torch.randn(1, 40, 1024))  # different video, same shape
+    with torch.no_grad():
+        assert not torch.allclose(h(o2)[0], b)

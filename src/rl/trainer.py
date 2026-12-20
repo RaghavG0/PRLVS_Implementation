@@ -13,7 +13,7 @@ from ..config import Config
 from ..data.dataset import Video
 from ..models.actor_critic import build_policies
 from .environment import VideoSumEnv
-from .rollout import Trajectory, greedy_summary, rollout
+from .rollout import Trajectory, evaluate_actions, greedy_summary, rollout
 
 log = logging.getLogger(__name__)
 
@@ -27,10 +27,8 @@ def discounted_returns(rewards: list[float], gamma: float, bootstrap: float) -> 
     return torch.tensor(out[::-1], dtype=torch.float32)
 
 
-def a2c_losses(traj: Trajectory, returns: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+def a2c_losses(log_probs: torch.Tensor, values: torch.Tensor, returns: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
     """Eq. 9-12 for one trajectory (B = 1): actor = -mean(log pi * A), critic = mean((R - V)^2)."""
-    log_probs = torch.stack(traj.log_probs)
-    values = torch.stack(traj.values)
     advantage = returns - values.detach()
     return -(log_probs * advantage).mean(), F.mse_loss(values, returns)
 
@@ -79,9 +77,11 @@ class PRLVSTrainer:
         active = self.active_policy()
         self.h_policy.train()
         self.v_policy.train()
-        traj = rollout(self.make_env(video), self.h_policy, self.v_policy, active, self.cfg.T, self.rng)
-        returns = discounted_returns(traj.rewards, self.cfg.gamma, self._bootstrap(traj, active))
-        actor, critic = a2c_losses(traj, returns)
+        traj = rollout(self.make_env(video), self.h_policy, self.v_policy, self.cfg.T, self.rng)
+        rewards = traj.r_h if active == "horizontal" else traj.r_v
+        returns = discounted_returns(rewards, self.cfg.gamma, self._bootstrap(traj, active))
+        log_probs, values = evaluate_actions(traj, self.h_policy, self.v_policy, active)
+        actor, critic = a2c_losses(log_probs, values, returns)
         loss = actor + critic  # Eq. 14 under the Algorithm-1 reading of lambda
         self.optimizer.zero_grad(set_to_none=True)
         loss.backward()

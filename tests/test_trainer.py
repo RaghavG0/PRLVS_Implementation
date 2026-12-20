@@ -8,7 +8,7 @@ import torch
 from src.config import Config, load_config
 from src.data.splits import load_splits, make_kfold_splits
 from src.rl.trainer import PRLVSTrainer, a2c_losses, discounted_returns
-from src.rl.rollout import Trajectory
+from src.rl.rollout import evaluate_actions, rollout
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -21,8 +21,7 @@ def test_discounted_returns():
 def test_a2c_losses_finite_and_signed():
     v = torch.tensor([0.0, 0.0], requires_grad=True)
     lp = torch.log(torch.tensor([0.5, 0.25], requires_grad=True))
-    traj = Trajectory(log_probs=list(lp), values=list(v), rewards=[1.0, 1.0])
-    actor, critic = a2c_losses(traj, torch.tensor([1.0, 2.0]))
+    actor, critic = a2c_losses(lp, v, torch.tensor([1.0, 2.0]))
     assert actor.item() == pytest.approx(-(np.log(0.5) * 1 + np.log(0.25) * 2) / 2)
     assert critic.item() == pytest.approx((1 + 4) / 2)
 
@@ -102,3 +101,22 @@ def test_config_coerces_yaml_scientific_notation(tmp_path):
     p.write_text("lr: 1e-4\nweight_decay: 1e-5\nepochs: '3'\n")
     cfg = load_config(p)
     assert cfg.lr == 1e-4 and isinstance(cfg.weight_decay, float) and cfg.epochs == 3
+
+
+def test_batched_recompute_matches_stepwise(cfg, video):
+    """Log-probs/values recomputed in one batch equal a per-step forward pass."""
+    tr = PRLVSTrainer(cfg, seed=0)
+    traj = rollout(tr.make_env(video), tr.h_policy, tr.v_policy, cfg.T, np.random.default_rng(0))
+    for active in ("horizontal", "vertical"):
+        lp, val = evaluate_actions(traj, tr.h_policy, tr.v_policy, active)
+        assert lp.shape == (len(traj),) and val.shape == (len(traj),)
+        for t in range(len(traj)):
+            from src.models.encoders import Observation
+            o = Observation(traj.feats[t], traj.positions[t], traj.video)
+            if active == "horizontal":
+                logits, v = tr.h_policy(o)
+                ref = torch.log_softmax(logits, -1)[0, traj.a_h[t]]
+            else:
+                logits, v = tr.v_policy(o, torch.tensor([traj.a_h[t]]))
+                ref = torch.log_softmax(logits, -1)[0, traj.a_v[t]]
+            assert torch.allclose(lp[t], ref, atol=1e-5) and torch.allclose(val[t], v[0], atol=1e-5)

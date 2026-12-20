@@ -65,15 +65,28 @@ class CrossAttentionEncoder(nn.Module):
         self.proj = nn.Linear(feat_dim, hidden_dim)  # shared by queries and keys/values
         self.block = AttentionBlock(hidden_dim, heads, ffn_dim, cross=True)
         self.lstm = nn.LSTM(hidden_dim, hidden_dim, batch_first=True)
+        self._cache: tuple | None = None
+
+    def _context(self, video: torch.Tensor) -> torch.Tensor:
+        """proj(video) + PE, shape (1, N, H). Cached across rollout steps when no gradient is
+        needed; the key includes the parameters' version counters, so any optimiser step
+        invalidates it."""
+        key = (video.data_ptr(), tuple(video.shape), float(video[0, 0, :8].sum()), float(video[0, -1, :8].sum()),
+               self.proj.weight._version, self.proj.bias._version)
+        if not torch.is_grad_enabled() and self._cache is not None and self._cache[0] == key:
+            return self._cache[1]
+        n = video.shape[1]
+        pos = torch.arange(n, device=video.device, dtype=torch.float32).unsqueeze(0)
+        ctx = self.proj(video) + sinusoidal_encoding(pos, self.hidden_dim)
+        if not torch.is_grad_enabled():
+            self._cache = (key, ctx)
+        return ctx
 
     def forward(self, obs: Observation) -> tuple[torch.Tensor, torch.Tensor]:
         if obs.video is None:
             raise ValueError("CrossAttentionEncoder needs obs.video")
-        n = obs.video.shape[1]
-        video_pos = torch.arange(n, device=obs.video.device, dtype=torch.float32).unsqueeze(0)
         q = self.proj(obs.feats) + sinusoidal_encoding(obs.positions, self.hidden_dim)
-        ctx = self.proj(obs.video) + sinusoidal_encoding(video_pos, self.hidden_dim)
-        x = self.block(q, ctx)
+        x = self.block(q, self._context(obs.video))  # (1, N, H) context broadcast over the T states
         tokens, (h_n, _) = self.lstm(x)
         return tokens, h_n[-1]
 

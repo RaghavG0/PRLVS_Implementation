@@ -32,28 +32,53 @@ def sinusoidal_encoding(positions: torch.Tensor, dim: int) -> torch.Tensor:
 
 
 class AttentionBlock(nn.Module):
-    """Pre-LayerNorm transformer block: x + MHA(LN(x), LN(ctx)) then x + FFN(LN(x)).
+    """Pre-LayerNorm transformer block with explicit multi-head scaled dot-product attention.
 
-    ``cross=False``: self-attention over ``x``. ``cross=True``: ``x`` (queries)
-    attends to ``context`` (keys/values), which has its own LayerNorm.
+        x = x + W_o · concat_h softmax(Q_h K_hᵀ / sqrt(d_h)) V_h
+        x = x + FFN(LN(x))
+
+    ``cross=False``: Q, K, V all come from LN(x) (self-attention over the K selected frames).
+    ``cross=True``: Q from LN(x), K and V from LN(context) (selected frames attend to the video).
+    The context may have batch size 1 and is broadcast over the query batch, so the T states of
+    one episode share a single key/value computation for the video.
     """
 
     def __init__(self, dim: int, heads: int, ffn_dim: int, cross: bool = False) -> None:
         super().__init__()
-        self.cross = cross
+        if dim % heads:
+            raise ValueError("dim must be divisible by heads")
+        self.cross, self.heads, self.d_head = cross, heads, dim // heads
         self.norm_q = nn.LayerNorm(dim)
         self.norm_kv = nn.LayerNorm(dim) if cross else None
-        self.attn = nn.MultiheadAttention(dim, heads, batch_first=True)
+        self.w_q, self.w_k, self.w_v, self.w_o = (nn.Linear(dim, dim) for _ in range(4))
         self.norm_ffn = nn.LayerNorm(dim)
         self.ffn = nn.Sequential(nn.Linear(dim, ffn_dim), nn.GELU(), nn.Linear(ffn_dim, dim))
-        self.last_weights: torch.Tensor | None = None
+        self.last_weights: torch.Tensor | None = None  # (B, Lq, Lk), averaged over heads
+        self._kv_cache: tuple | None = None
+
+    def _split(self, t: torch.Tensor) -> torch.Tensor:  # (B, L, dim) -> (B, heads, L, d_head)
+        return t.view(t.shape[0], t.shape[1], self.heads, self.d_head).transpose(1, 2)
+
+    def _keys_values(self, kv_in_src: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        kv_in = self.norm_kv(kv_in_src)
+        return self._split(self.w_k(kv_in)), self._split(self.w_v(kv_in))
 
     def forward(self, x: torch.Tensor, context: torch.Tensor | None = None) -> torch.Tensor:
         if (context is not None) != self.cross:
             raise ValueError("context must be given iff the block was built with cross=True")
-        q = self.norm_q(x)
-        kv = q if context is None else self.norm_kv(context)
-        out, weights = self.attn(q, kv, kv, need_weights=True, average_attn_weights=True)
-        self.last_weights = weights.detach()  # (B, Lq, Lk), rows sum to 1
-        x = x + out
+        q_in = self.norm_q(x)
+        if context is None:
+            k, v = self._split(self.w_k(q_in)), self._split(self.w_v(q_in))
+        elif torch.is_grad_enabled():
+            k, v = self._keys_values(context)
+        else:  # rollout: the same video context is reused at every step until parameters change
+            key = (id(context), *(p._version for p in (self.norm_kv.weight, self.w_k.weight, self.w_v.weight)))
+            if self._kv_cache is None or self._kv_cache[0] != key:
+                self._kv_cache = (key, *self._keys_values(context), context)
+            k, v = self._kv_cache[1], self._kv_cache[2]
+        q = self._split(self.w_q(q_in))
+        weights = torch.softmax(q @ k.transpose(-2, -1) / math.sqrt(self.d_head), dim=-1)  # (B, h, Lq, Lk)
+        self.last_weights = weights.mean(1).detach()
+        out = (weights @ v).transpose(1, 2).reshape(x.shape)
+        x = x + self.w_o(out)
         return x + self.ffn(self.norm_ffn(x))

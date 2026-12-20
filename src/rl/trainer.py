@@ -1,0 +1,139 @@
+"""A2C training of the two PRLVS policies (Algorithm 1, Eq. 8-14)."""
+
+from __future__ import annotations
+
+import logging
+from pathlib import Path
+
+import numpy as np
+import torch
+import torch.nn.functional as F
+
+from ..config import Config
+from ..data.dataset import Video
+from ..models.actor_critic import build_policies
+from .environment import VideoSumEnv
+from .rollout import Trajectory, greedy_summary, rollout
+
+log = logging.getLogger(__name__)
+
+
+def discounted_returns(rewards: list[float], gamma: float, bootstrap: float) -> torch.Tensor:
+    """Eq. 8: R_t = r_t + gamma R_{t+1}, with R_{T+1} = bootstrap (0 if terminated)."""
+    out, running = [], bootstrap
+    for r in reversed(rewards):
+        running = r + gamma * running
+        out.append(running)
+    return torch.tensor(out[::-1], dtype=torch.float32)
+
+
+def a2c_losses(traj: Trajectory, returns: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+    """Eq. 9-12 for one trajectory (B = 1): actor = -mean(log pi * A), critic = mean((R - V)^2)."""
+    log_probs = torch.stack(traj.log_probs)
+    values = torch.stack(traj.values)
+    advantage = returns - values.detach()
+    return -(log_probs * advantage).mean(), F.mse_loss(values, returns)
+
+
+class PRLVSTrainer:
+    def __init__(self, cfg: Config, seed: int) -> None:
+        self.cfg = cfg
+        torch.manual_seed(seed)
+        self.rng = np.random.default_rng(seed)
+        self.h_policy, self.v_policy = build_policies(cfg)
+        self.optimizer = torch.optim.Adam(
+            list(self.h_policy.parameters()) + list(self.v_policy.parameters()),
+            lr=cfg.lr,
+            weight_decay=cfg.weight_decay,
+        )
+        self.updates = 0  # j in Algorithm 1
+
+    # Algorithm 1, lines 5-8: switch every E_c updates; the horizontal policy trains first.
+    def active_policy(self, update_index: int | None = None) -> str:
+        j = self.updates if update_index is None else update_index
+        return "horizontal" if (j // self.cfg.E_c) % 2 == 0 else "vertical"
+
+    def make_env(self, video: Video) -> VideoSumEnv:
+        return VideoSumEnv(
+            video.features,
+            K=self.cfg.K,
+            tau_l=self.cfg.tau_l_value,
+            tau_s=self.cfg.tau_s,
+            r_vr_mode=self.cfg.r_vr_mode,
+            r_h_mode=self.cfg.r_h_mode,
+            include_video=self.cfg.encoder == "cross_attention",
+        )
+
+    def _bootstrap(self, traj: Trajectory, active: str) -> float:
+        if traj.done or traj.final_obs is None:
+            return 0.0
+        with torch.no_grad():
+            h_logits, h_value = self.h_policy(traj.final_obs)
+            if active == "horizontal":
+                return float(h_value)
+            _, v_value = self.v_policy(traj.final_obs, h_logits.argmax(dim=-1))
+            return float(v_value)
+
+    def train_step(self, video: Video) -> dict[str, float]:
+        """One episode + one optimiser update of the active policy (freeze = no gradient to the other)."""
+        active = self.active_policy()
+        self.h_policy.train()
+        self.v_policy.train()
+        traj = rollout(self.make_env(video), self.h_policy, self.v_policy, active, self.cfg.T, self.rng)
+        returns = discounted_returns(traj.rewards, self.cfg.gamma, self._bootstrap(traj, active))
+        actor, critic = a2c_losses(traj, returns)
+        loss = actor + critic  # Eq. 14 under the Algorithm-1 reading of lambda
+        self.optimizer.zero_grad(set_to_none=True)
+        loss.backward()
+        params = list((self.h_policy if active == "horizontal" else self.v_policy).parameters())
+        if self.cfg.grad_clip > 0:
+            torch.nn.utils.clip_grad_norm_(params, self.cfg.grad_clip)
+        self.optimizer.step()  # Adam skips parameters whose .grad is None (the frozen policy)
+        self.updates += 1
+        return {
+            "active": 0.0 if active == "horizontal" else 1.0,
+            "loss": float(loss.detach()),
+            "actor_loss": float(actor.detach()),
+            "critic_loss": float(critic.detach()),
+            "mean_r_h": float(np.mean(traj.r_h)),
+            "mean_r_v": float(np.mean(traj.r_v)),
+            "episode_len": float(len(traj)),
+        }
+
+    def train_epoch(self, videos: list[Video]) -> dict[str, float]:
+        order = self.rng.permutation(len(videos))
+        stats = [self.train_step(videos[i]) for i in order]
+        return {k: float(np.mean([s[k] for s in stats])) for k in stats[0]}
+
+    def summarise(self, video: Video, init_seed: int) -> tuple[np.ndarray, np.ndarray, int]:
+        """Greedy key-frame selection from a fixed initial summary (seeded by ``init_seed``)."""
+        self.h_policy.eval()
+        self.v_policy.eval()
+        return greedy_summary(self.make_env(video), self.h_policy, self.v_policy, self.cfg.T, np.random.default_rng(init_seed))
+
+    # ---- checkpoints -------------------------------------------------------
+    def save(self, path: str | Path, **meta) -> None:
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        torch.save(
+            {
+                "config": self.cfg.to_dict(),
+                "h_policy": self.h_policy.state_dict(),
+                "v_policy": self.v_policy.state_dict(),
+                "optimizer": self.optimizer.state_dict(),
+                "updates": self.updates,
+                "rng_state": self.rng.bit_generator.state,
+                "meta": meta,
+            },
+            path,
+        )
+
+    def load(self, path: str | Path) -> dict:
+        ckpt = torch.load(path, map_location="cpu", weights_only=False)
+        if ckpt["config"]["encoder"] != self.cfg.encoder:
+            raise ValueError(f"checkpoint encoder {ckpt['config']['encoder']} != config encoder {self.cfg.encoder}")
+        self.h_policy.load_state_dict(ckpt["h_policy"])
+        self.v_policy.load_state_dict(ckpt["v_policy"])
+        self.optimizer.load_state_dict(ckpt["optimizer"])
+        self.updates = ckpt["updates"]
+        self.rng.bit_generator.state = ckpt["rng_state"]
+        return ckpt.get("meta", {})

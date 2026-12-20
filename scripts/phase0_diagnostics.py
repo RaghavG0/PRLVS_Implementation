@@ -15,8 +15,12 @@ audit in docs/repository_audit.md relies on:
 4. Wall-clock time of one training epoch of the existing trainer on CPU,
    episode lengths, and whether parameters change.
 
-Usage (from the repository root):
-    python scripts/phase0_diagnostics.py --h5 data/eccv16_dataset_summe_google_pool5.h5
+It imports the ORIGINAL modules, which were replaced in the refactor. Run it
+against a checkout of the audited commit:
+
+    git worktree add ../prlvs_pre_audit 968f6e1
+    python scripts/phase0_diagnostics.py --legacy-root ../prlvs_pre_audit \
+        --h5 data/eccv16_dataset_summe_google_pool5.h5
 """
 
 from __future__ import annotations
@@ -31,8 +35,9 @@ import h5py
 import numpy as np
 import torch
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT))
+_ap = argparse.ArgumentParser(add_help=False)
+_ap.add_argument("--legacy-root", required=True)
+sys.path.insert(0, str(Path(_ap.parse_known_args()[0].legacy_root).resolve()))
 
 from src.dataset import VideoDataset  # noqa: E402
 from src.evaluate import compute_fscore, evaluate_fscore, indices_to_binary_summary  # noqa: E402
@@ -96,6 +101,7 @@ def summarise(name, values):
 
 def main() -> None:
     ap = argparse.ArgumentParser()
+    ap.add_argument("--legacy-root", required=True, help="checkout of commit 968f6e1")
     ap.add_argument("--h5", required=True)
     ap.add_argument("--K", type=int, default=10)
     ap.add_argument("--trials", type=int, default=20)

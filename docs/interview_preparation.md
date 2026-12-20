@@ -19,7 +19,11 @@ The repository I started from had the two-policy structure but an evaluation tha
 protocol and picked checkpoints on the test set. I rebuilt the evaluation (KTS shots, 15% knapsack,
 max F-score over annotators), made inference deterministic, wrote 41 tests, and ran 5-fold cross-validation
 with 3 seeds. I also tested two attention extensions against the same splits and seeds.
-[Give the headline numbers from summary.md here, including the random baseline.]"
+
+The honest result: the baseline scores 36.0% F, the random 10-frame summaries it starts from score 35.7%,
+and neither attention variant beats the baseline. Raising the learning rate tenfold doesn't change that. The
+policies learn to avoid ending the episode early, but at test time they edit only 2–3 of the 10 frames and
+don't improve their own reward. So I report a careful negative result and can explain where it comes from."
 
 ## Five-minute explanation (structure)
 
@@ -32,8 +36,8 @@ with 3 seeds. I also tested two attention extensions against the same splits and
 4. **What I fixed and why it matters** (60 s): non-standard metric (random scored 4.5% on it vs ~40% on the
    real protocol), test-set checkpoint selection, non-deterministic evaluation, ambiguous reward equations
    made explicit.
-5. **Results and what they mean** (60 s): baseline vs random key frames vs attention variants, with the
-   variance and significance caveats.
+5. **Results and what they mean** (60 s): baseline 36.0 vs random key frames 35.7 vs attention 34.8 / 35.6;
+   fold std ≈ 5 vs seed std ≈ 0.5; the policy edits only 2–3 frames at test time.
 6. **Limitations and next steps** (15 s): see `limitations.md`.
 
 ---
@@ -164,7 +168,26 @@ SumMe only, not TVSum or the augmented settings; τ/ρ on binary key-frame score
 dense-score methods.
 
 ### 20. What experiments support the conclusions?
-[Fill from summary.md: baseline vs random key frames, attention variants vs baseline, with paired tests.]
+All from `experiments/results/summary_paper.md` and `summary_lrstudy.md` (5 disjoint folds × 3 seeds):
+
+| | Paper lr 1e-5 | lr 1e-4 |
+|---|---:|---:|
+| PRLVS baseline | 36.00 | 35.67 |
+| + self-attention | 34.76 | see experiments.md |
+| + cross-attention | 35.58 | see experiments.md |
+| Random key frames (same starts) | 35.69 | 35.69 |
+| Random frame scores | 40.82 | 40.82 |
+
+- Baseline vs random key frames (paper lr): +0.31 F, CI [−0.54, +1.16], Wilcoxon p = 0.60 → no effect.
+- Self-attention vs baseline: −1.24 F, 10 of 15 runs lower, CI [−2.21, −0.23] → slightly worse.
+- Cross-attention vs baseline: −0.42 F, CI [−1.37, +0.52] → no difference.
+- Std across folds ≈ 4–5.5 F, across seeds ≈ 0.5 F: the test videos matter far more than the model.
+- Test-time analysis (`policy_analysis.json`): greedy policies change 2–3 of 10 frames; 59–69% of episodes
+  stop early on an order violation; r_v of the final summary ≈ 0.777 vs 0.784 for the random start.
+
+Likely follow-up: *so why does training reward go up?* The per-step training reward averages in a 0 on the
+step where an episode terminates. Episodes get longer during training (≈14 → 22–29 steps), so the average rises
+even if the summaries themselves don't get better. That matches the test-time analysis.
 
 ---
 

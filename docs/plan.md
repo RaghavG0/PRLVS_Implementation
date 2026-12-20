@@ -1,6 +1,6 @@
 # Proposed corrected architecture, experimental plan and staged implementation
 
-Status: **proposal, awaiting owner review.** Nothing below has been implemented yet.
+Status: **approved and implemented** (2026-12-20). Results: `experiments.md`. Added after approval: a label-free learning-rate study (lr 1e-4) for all three models.
 
 ## 1. Corrected baseline (faithful PRLVS)
 

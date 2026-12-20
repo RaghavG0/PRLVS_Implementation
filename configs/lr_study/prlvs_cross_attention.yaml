@@ -1,0 +1,21 @@
+# LEARNING-RATE STUDY (lr 1e-4, NOT the paper's 1e-5; chosen by configs/lr_selection/README.md). Extension B: selected frames cross-attend to the whole video. Not part of the paper.
+name: lrstudy_prlvs_cross_attention
+encoder: cross_attention
+K: 10
+feat_dim: 1024
+hidden_dim: 256
+tau_l: n_over_50
+tau_s: 1
+T: 50
+r_vr_mode: drdsn
+r_h_mode: log
+epochs: 300
+lr: 1.0e-4
+weight_decay: 1.0e-5
+gamma: 0.99
+E_c: 10
+grad_clip: 1.0
+summary_proportion: 0.15
+eval_inits: 5
+attn_heads: 4
+attn_ffn_dim: 512

@@ -36,7 +36,7 @@ def rewards(video, sel, mode):
 
 
 out = {}
-for name in ("prlvs_baseline", "prlvs_self_attention", "prlvs_cross_attention"):
+for name in [p + n for p in ("", "lrstudy_") for n in ("prlvs_baseline", "prlvs_self_attention", "prlvs_cross_attention")]:
     rows = []
     for rec_path in sorted((RESULTS / name).glob("seed*/fold*.json")):
         rec = json.loads(rec_path.read_text())

@@ -1,0 +1,73 @@
+import torch
+
+from src.models.actor_critic import build_policies
+from src.models.encoders import Observation
+from src.models.temporal_attention import AttentionBlock, sinusoidal_encoding
+
+
+def obs(k=10, n=40, d=1024, positions=None):
+    pos = torch.tensor(positions if positions is not None else list(range(0, 4 * k, 4)), dtype=torch.float32)
+    return Observation(torch.randn(1, k, d), pos.unsqueeze(0), torch.randn(1, n, d))
+
+
+def test_policy_shapes(cfg):
+    h, v = build_policies(cfg)
+    o = obs()
+    logits, value = h(o)
+    assert logits.shape == (1, 10) and value.shape == (1,)
+    v_logits, v_value = v(o, torch.tensor([3]))
+    assert v_logits.shape == (1, 4) and v_value.shape == (1,)
+    assert torch.isfinite(logits).all() and torch.isfinite(v_logits).all()
+
+
+def test_vertical_policy_depends_on_anchor(cfg):
+    _, v = build_policies(cfg)
+    o = obs()
+    assert not torch.allclose(v(o, torch.tensor([0]))[0], v(o, torch.tensor([9]))[0])
+
+
+def test_gradients_reach_every_parameter(cfg):
+    h, v = build_policies(cfg)
+    o = obs()
+    logits, value = h(o)
+    v_logits, v_value = v(o, torch.tensor([2]))
+    (logits.sum() + value.sum() + v_logits.sum() + v_value.sum()).backward()
+    for name, p in list(h.named_parameters()) + list(v.named_parameters()):
+        assert p.grad is not None and torch.isfinite(p.grad).all(), name
+        assert p.grad.abs().sum() > 0, name
+
+
+def test_attention_weights_are_distributions():
+    block = AttentionBlock(32, 4, 64)
+    cross = AttentionBlock(32, 4, 64, cross=True)
+    x = torch.randn(1, 6, 32)
+    ctx = torch.randn(1, 20, 32)
+    assert block(x).shape == (1, 6, 32)
+    assert torch.allclose(block.last_weights.sum(-1), torch.ones(1, 6), atol=1e-5)
+    assert cross(x, ctx).shape == (1, 6, 32)
+    assert cross.last_weights.shape == (1, 6, 20)
+    assert torch.allclose(cross.last_weights.sum(-1), torch.ones(1, 6), atol=1e-5)
+    dup = torch.ones(1, 6, 32)
+    assert torch.isfinite(block(dup)).all()
+
+
+def test_position_encoding_uses_frame_index():
+    a = sinusoidal_encoding(torch.tensor([[0.0, 5.0]]), 16)
+    b = sinusoidal_encoding(torch.tensor([[0.0, 50.0]]), 16)
+    assert a.shape == (1, 2, 16) and torch.allclose(a[0, 0], b[0, 0]) and not torch.allclose(a[0, 1], b[0, 1])
+
+
+def test_attention_encoders_see_positions():
+    from src.config import Config
+
+    for enc in ("self_attention", "cross_attention"):
+        torch.manual_seed(0)
+        h, _ = build_policies(Config(encoder=enc))
+        o1 = obs(positions=[0, 4, 8, 12, 16, 20, 24, 28, 32, 36])
+        o2 = Observation(o1.feats, torch.tensor([[0.0, 1, 2, 3, 4, 5, 6, 7, 8, 30]]), o1.video)
+        assert not torch.allclose(h(o1)[0], h(o2)[0]), enc
+    # the LSTM baseline ignores positions by design (paper state = features only)
+    h, _ = build_policies(Config(encoder="lstm"))
+    o1 = obs()
+    o2 = Observation(o1.feats, o1.positions * 2, o1.video)
+    assert torch.allclose(h(o1)[0], h(o2)[0])

@@ -95,3 +95,10 @@ def test_configs_load_and_differ_only_in_encoder():
         p = Path("/tmp/_bad_cfg.yaml")
         p.write_text(json.dumps({"bogus": 1}))
         load_config(p)
+
+
+def test_config_coerces_yaml_scientific_notation(tmp_path):
+    p = tmp_path / "c.yaml"
+    p.write_text("lr: 1e-4\nweight_decay: 1e-5\nepochs: '3'\n")
+    cfg = load_config(p)
+    assert cfg.lr == 1e-4 and isinstance(cfg.weight_decay, float) and cfg.epochs == 3

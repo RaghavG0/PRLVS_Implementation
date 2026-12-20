@@ -73,6 +73,13 @@ def load_config(path: str | Path, **overrides: Any) -> Config:
         raise KeyError(f"Unknown config keys in {path}: {sorted(unknown)}")
     if "tau_l" in raw:
         raw["tau_l"] = str(raw["tau_l"])
+    # PyYAML reads "1e-4" (no dot) as a string; coerce numbers to the declared type.
+    types = {f.name: f.type for f in fields(Config)}
+    for key, value in raw.items():
+        if types[key] in ("float", float) and isinstance(value, (str, int)):
+            raw[key] = float(value)
+        elif types[key] in ("int", int) and isinstance(value, str):
+            raw[key] = int(value)
     cfg = Config(**raw)
     validate(cfg)
     return cfg

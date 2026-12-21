@@ -7,8 +7,9 @@ here and must not be used.
 **Verified numbers you may quote** (SumMe, 5 disjoint folds × 3 seeds, max-F over annotators):
 PRLVS baseline 36.0% F (std 4.8 across folds) at the paper's settings; random key frames 35.7%; random
 frame scores 40.8%. Neither attention variant improved on the baseline (self-attention −1.2 points,
-cross-attention −0.4 points; see `experiments.md` for the CIs and tests). The lr 1e-4 study gives the same
-picture (`experiments.md` §3).
+cross-attention −0.4 points; see `experiments.md` for the CIs and tests). At lr 1e-4 (chosen label-free) the
+baseline scores 35.7%, self-attention 36.0% and cross-attention 35.2%; every difference from the baseline and
+from random key frames has a 95% CI that includes 0 (`experiments.md` §3).
 
 Do **not** describe the attention variants as an improvement, and do not quote a SumMe F-score without the
 random baseline next to it.
@@ -41,7 +42,7 @@ random baseline next to it.
 - Refactored a single-script research prototype into a modular PyTorch package (data, models, RL, evaluation)
   with YAML configs, a parallel cross-validation runner that resumes after interruption, per-run JSON records
   with git hash, and 46 pytest tests, including a brute-force knapsack check and gradient-flow tests.
-- Cut training time about 2× by recomputing the A2C update in one batched pass instead of per step, and verified
+- Cut baseline training time about 2× by recomputing the A2C update in one batched pass instead of per step, and verified
   the change was exact: re-runs reproduced earlier F-scores to two decimals.
 - Found and fixed evaluation bugs (wrong metric, test-set model selection, non-deterministic inference) that
   made the original numbers unverifiable.
@@ -55,7 +56,7 @@ random baseline next to it.
   both raised the unsupervised training reward faster, but neither improved held-out F-score. Reported
   the negative result with paired tests.
 - Showed that the paper's unsupervised reward and greedy inference barely change the initial summary on SumMe
-  (2–3 of 10 frames edited, no reward gain at test time), which explains the gap to the reported 46.3% F.
+  (2–3 of 10 frames edited, no reward gain at test time), a likely contributor to the gap to the reported 46.3% F.
 
 ---
 

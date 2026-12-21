@@ -96,7 +96,63 @@ Selection (pre-registered in `configs/lr_selection/README.md`, label-free): mean
 0.005 threshold, so the smaller rate was used (`experiments/lr_selection/selection.json`).
 
 <!-- LR_STUDY -->
-Pending: runs in progress.
+All three models were rerun at lr = 1e-4 on the same 5 folds, seeds and test-time initial summaries. Nothing
+else changed (`configs/lr_study/`). Full tables: `experiments/results/summary_lrstudy.md`; plots:
+`experiments/plots/lrstudy/`.
+
+| Metric | PRLVS (baseline) | + self-attention | + cross-attention |
+|---|---:|---:|---:|
+| Mean F-score (%) | 35.67 | 35.97 | 35.22 |
+| Std across folds | 4.73 | 4.27 | 3.68 |
+| Std across seeds | 0.41 | 0.65 | 0.62 |
+| Kendall τ / Spearman ρ | 0.002 / 0.002 | 0.001 / 0.001 | 0.006 / 0.007 |
+| Training time per fold (min, 1 CPU thread) | 16.0 | 18.3 | 22.4 |
+
+Random floors are unchanged (same protocol and initial summaries): random key frames 35.69, random frame
+scores 40.82.
+
+| Comparison (lr 1e-4) | Mean diff (F) | Wins/losses | Bootstrap 95% CI | Wilcoxon p (15 runs) | Wilcoxon p (5 folds) |
+|---|---:|---:|---:|---:|---:|
+| Baseline vs random key frames | −0.02 | 7/8 | [−0.78, +0.74] | 0.865 | 0.812 |
+| Self-attention vs random key frames | +0.28 | 9/6 | [−0.61, +1.22] | 0.679 | 0.812 |
+| Cross-attention vs random key frames | −0.47 | 7/8 | [−1.90, +1.03] | 0.561 | 0.625 |
+| Self-attention vs baseline | +0.30 | 9/6 | [−0.63, +1.26] | 0.454 | 0.812 |
+| Cross-attention vs baseline | −0.45 | 6/9 | [−1.56, +0.69] | 0.421 | 0.438 |
+
+### Observations
+
+1. **A tenfold learning rate changes the training curves but not the test F-scores.** Mean training r_v over
+   the last 30 epochs is ≈ 0.70 for all three models (≈ 0.65 for the baseline at 1e-5), and episodes reach
+   ≈ 31 steps (21 for the baseline at 1e-5). Every F-score stays within half a point of random key frames, and
+   every confidence interval includes 0.
+2. **The paper-lr result for self-attention (−1.24 vs baseline) does not hold at lr 1e-4** (+0.30, CI
+   [−0.63, +1.26]). Together these say the attention encoders make no consistent difference in either
+   direction; the earlier small loss is best read as noise plus slower convergence of the baseline, not as a
+   real effect of attention.
+3. **Cross-attention has the lowest across-fold std (3.68)**, but its mean is also the lowest, and with five
+   folds this is not evidence of more stable summaries.
+4. **Do not compare across the two learning rates as if lr were tuned on F.** The lr was chosen on the
+   training reward of one fold, before any test F-score at that lr was seen. Both sets are reported in full.
+
+### Test-time policy behaviour (both learning rates)
+
+`scripts/analyze_policy.py` reruns every saved checkpoint greedily from the same 5 starts per test video
+(375 episodes per model) and checks that it reproduces the recorded summary. Results in
+`experiments/results/policy_analysis.json`:
+
+| Model | Frames changed (of 10) | Episodes ending early on an order violation | r_v start → end |
+|---|---:|---:|---:|
+| Baseline, lr 1e-5 | 2.47 | 59% | 0.784 → 0.778 |
+| Self-attention, lr 1e-5 | 2.98 | 64% | 0.784 → 0.778 |
+| Cross-attention, lr 1e-5 | 2.80 | 69% | 0.784 → 0.777 |
+| Baseline, lr 1e-4 | 2.16 | 61% | 0.784 → 0.777 |
+| Self-attention, lr 1e-4 | 2.23 | 63% | 0.784 → 0.778 |
+| Cross-attention, lr 1e-4 | 2.95 | 65% | 0.784 → 0.777 |
+
+The learned policies change only 2–3 of the 10 starting frames, and the summaries they end with have slightly
+*lower* vertical reward than where they started. The rise in training r_v comes from episodes getting longer:
+the step on which an episode terminates is rewarded 0, so fewer early terminations raise the per-step mean
+without the summaries getting better. This explains why every model sits on the random-key-frame floor.
 <!-- /LR_STUDY -->
 
 ## 4. Reproducing

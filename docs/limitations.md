@@ -26,6 +26,14 @@
 - **The diversity reward is nearly constant** (≈ 0.98 for random summaries) because of the paper's
   "|Δg| > 2 → 1" rule, so most of the vertical learning signal comes from representativeness.
 - **Gradient clipping (1.0)** is not in the paper.
+- **The trained policies barely edit at test time.** Greedy policies change 2–3 of 10 starting frames, end
+  59–69% of episodes early on an order violation, and finish with slightly lower vertical reward than they
+  started with (`policy_analysis.json`). The training-reward increase comes from fewer early terminations, not
+  better summaries. The likely causes are the near-constant diversity term, the uniform-anchor horizontal
+  reward and the keep-order termination rule; none of these was changed, because doing so would depart from the
+  paper.
+- **Only two learning rates were run** for the three models (1e-5 from the paper, 1e-4 chosen label-free on
+  training reward). Other hyper-parameters (γ, T, E_c, τ_l) were not explored.
 - **The flat-policy ablation (PRLVS-f)** was not run, so this repository does not test the paper's claim that
   the hierarchical policy beats a flat one.
 

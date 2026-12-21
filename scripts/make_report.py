@@ -203,16 +203,19 @@ def main():
     plt.close(fig)
 
     # mean +- std across folds, plus random reference lines
-    fig, ax = plt.subplots(figsize=(6.5, 3.8), dpi=150)
+    fig, ax = plt.subplots(figsize=(7.5, 3.8), dpi=150)
     for i, n in enumerate(complete):
         d = summary["models"][n]["f_score"]
         ax.errorbar(i, d["mean"], yerr=d["std_across_folds"], fmt="o", ms=8, color=colors[i], ecolor=colors[i], capsize=4, lw=2)
-        ax.annotate(f"{d['mean']:.1f}", (i, d["mean"]), xytext=(10, 0), textcoords="offset points", va="center", fontsize=9, color=TEXT)
+        ax.annotate(f"{d['mean']:.1f}", (i, d["mean"]), xytext=(10, 0), textcoords="offset points", va="center", fontsize=9, color=TEXT,
+                    bbox=dict(boxstyle="square,pad=0.15", fc="white", ec="none"))
     for n, ls in (("random_keyframes", "--"), ("random_scores", ":")):
         if n in summary["random"]:
             yv = summary["random"][n]["f_score_mean"]
             ax.axhline(yv, color=GRAY, ls=ls, lw=1.2)
-            ax.annotate(f"{RANDOMS[n]} {yv:.1f}", (-0.45, yv), xytext=(0, 3), textcoords="offset points", fontsize=8, color=TEXT2, ha="left")
+            # label in the right margin so it never sits on a marker or the title
+            ax.annotate(f"{RANDOMS[n]}\n{yv:.1f}", (1.01, yv), xycoords=("axes fraction", "data"),
+                        fontsize=8, color=TEXT2, ha="left", va="center", annotation_clip=False)
     ax.set_xticks(range(len(complete)), labels, fontsize=9)
     ax.set_xlim(-0.5, len(complete) - 0.5)
     ax.set_ylabel("F-score (%)", color=TEXT2)

@@ -19,13 +19,32 @@ vertical policy, an information term for the horizontal one), alternating every 
   test-set model selection, and random baselines under the same protocol.
 - Two extensions that are **not in the paper**, each in its own config: temporal self-attention over the selected
   frames, and cross-attention from the selected frames to the whole video ([architecture](docs/architecture.md)).
-- 42 unit and integration tests.
+- 46 unit and integration tests.
 
 ## Results
 
 <!-- RESULTS -->
-Results are being produced; see `experiments/results/summary.md` once it exists. No numbers are reported
-here until the runs finish.
+SumMe, 5 disjoint folds × 3 seeds, final-epoch models, F-score (%) with the maximum over annotators. Every
+model and both random baselines use the same splits, metric and test-time starting summaries. Full tables,
+paired statistics and plots: [docs/experiments.md](docs/experiments.md).
+
+| Model | Paper settings (lr 1e-5) | lr 1e-4 (not a paper setting) |
+|---|---:|---:|
+| PRLVS (baseline) | 36.00 ± 4.82 | 35.67 ± 4.73 |
+| PRLVS + self-attention (not in paper) | 34.76 ± 4.16 | 35.97 ± 4.27 |
+| PRLVS + cross-attention (not in paper) | 35.58 ± 5.47 | 35.22 ± 3.68 |
+| Random key frames (the starting summaries, no edits) | 35.69 ± 5.33 | 35.69 ± 5.33 |
+| Random frame scores | 40.82 ± 7.74 | 40.82 ± 7.74 |
+
+± is the standard deviation across folds; across seeds it is 0.4–0.65. The paper reports 46.3 on SumMe.
+
+**This reproduction does not reach the paper's number, and no model beats its own random starting point.**
+Baseline vs random key frames: +0.31 F (95% CI [−0.54, +1.16]) at lr 1e-5 and −0.02 F (CI [−0.78, +0.74]) at
+lr 1e-4. Neither attention variant differs from the baseline at lr 1e-4 (CIs include 0); at lr 1e-5
+self-attention is 1.24 F lower. Test-time analysis shows why: the trained policies change only 2–3 of the 10
+starting frames, and the training-reward increase comes from episodes ending early less often, not from better
+summaries. The paper leaves several details unspecified (see [limitations](docs/limitations.md)), so part of
+the gap may come from those choices.
 <!-- /RESULTS -->
 
 ## Repository structure

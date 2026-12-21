@@ -1,6 +1,6 @@
 # Interview preparation
 
-Everything here matches the code on this branch. Numbers come only from `experiments/results/summary.md`.
+Everything here matches the code on this branch. Numbers come only from `experiments/results/summary_paper.md` and `summary_lrstudy.md`.
 If a question goes beyond what was done, say so; the honest answer is stronger than a vague one.
 
 ---
@@ -17,7 +17,7 @@ every step instead of only at the end.
 
 The repository I started from had the two-policy structure but an evaluation that wasn't the benchmark
 protocol and picked checkpoints on the test set. I rebuilt the evaluation (KTS shots, 15% knapsack,
-max F-score over annotators), made inference deterministic, wrote 41 tests, and ran 5-fold cross-validation
+max F-score over annotators), made inference deterministic, wrote 46 tests, and ran 5-fold cross-validation
 with 3 seeds. I also tested two attention extensions against the same splits and seeds.
 
 The honest result: the baseline scores 36.0% F, the random 10-frame summaries it starts from score 35.7%,
@@ -173,10 +173,14 @@ All from `experiments/results/summary_paper.md` and `summary_lrstudy.md` (5 disj
 | | Paper lr 1e-5 | lr 1e-4 |
 |---|---:|---:|
 | PRLVS baseline | 36.00 | 35.67 |
-| + self-attention | 34.76 | see experiments.md |
-| + cross-attention | 35.58 | see experiments.md |
+| + self-attention | 34.76 | 35.97 |
+| + cross-attention | 35.58 | 35.22 |
 | Random key frames (same starts) | 35.69 | 35.69 |
 | Random frame scores | 40.82 | 40.82 |
+
+- At lr 1e-4 nothing differs from anything: baseline vs random key frames −0.02 F (CI [−0.78, +0.74]),
+  self-attention vs baseline +0.30 (CI [−0.63, +1.26]), cross-attention vs baseline −0.45 (CI [−1.56, +0.69]).
+  So the self-attention deficit at lr 1e-5 does not hold up at the other learning rate.
 
 - Baseline vs random key frames (paper lr): +0.31 F, CI [−0.54, +1.16], Wilcoxon p = 0.60 → no effect.
 - Self-attention vs baseline: −1.24 F, 10 of 15 runs lower, CI [−2.21, −0.23] → slightly worse.
@@ -186,17 +190,17 @@ All from `experiments/results/summary_paper.md` and `summary_lrstudy.md` (5 disj
   stop early on an order violation; r_v of the final summary ≈ 0.777 vs 0.784 for the random start.
 
 Likely follow-up: *so why does training reward go up?* The per-step training reward averages in a 0 on the
-step where an episode terminates. Episodes get longer during training (≈14 → 22–29 steps), so the average rises
+step where an episode terminates. Episodes get longer during training (≈14 → 21–29 steps at lr 1e-5, ≈15 → 31 at lr 1e-4), so the average rises
 even if the summaries themselves don't get better. That matches the test-time analysis.
 
 ---
 
 ## Likely follow-ups
 
-- *Why does the paper report 46.3% and you got X?* Different/unspecified split protocol, unspecified
+- *Why does the paper report 46.3% and you got 36%?* Different/unspecified split protocol, unspecified
   γ/T/initialisation/key-frame conversion, ambiguous reward equations; I documented every choice. I did not
   tune anything to close the gap.
-- *Is the difference significant?* Report the Wilcoxon p-values and the bootstrap CI from `summary.md`, and that
+- *Is the difference significant?* Report the Wilcoxon p-values and the bootstrap CI from `summary_paper.md` / `summary_lrstudy.md`, and that
   with 5 folds the smallest possible fold-level p is 0.0625.
 - *What would you do next?* TVSum (50 videos, more statistical power), a validation split for model selection,
   dense importance scores from the policy for fairer τ/ρ, and the flat-policy ablation (PRLVS-f) to test the

@@ -1,0 +1,280 @@
+{
+ "seeds": [
+  0,
+  1,
+  2
+ ],
+ "folds": [
+  0,
+  1,
+  2,
+  3,
+  4
+ ],
+ "models": {
+  "lrstudy_prlvs_baseline": {
+   "f_score": {
+    "mean": 35.67100245008986,
+    "std_across_folds": 4.730969045395811,
+    "std_across_seeds": 0.4126748738645792,
+    "per_fold_mean_over_seeds": [
+     32.974,
+     40.545,
+     35.64,
+     29.297,
+     39.898
+    ],
+    "per_seed_mean_over_folds": [
+     35.195,
+     35.889,
+     35.929
+    ],
+    "min_run": 27.768969670212744,
+    "max_run": 41.30298739008424
+   },
+   "kendall_tau": 0.002246153928882754,
+   "spearman_rho": 0.002456927956526022,
+   "train_minutes_per_run": 16.016186481316886,
+   "eval_seconds_per_fold": 2.8405785083770754,
+   "n_parameters": 2627335,
+   "git_commit": [
+    "257e8ea7f2fde743dbd48db7943911e36ba28d43",
+    "26c5284902aa9f4ffaffbcbbcdf425ec1c1aa1e4",
+    "836c1ab57812937de4897bbc1f9ef6321ce53ddb",
+    "a77f961506823b06c45d53508ae62f953848aa92",
+    "e9ebd5f09dca081e61b4d6f8563e18c0a1f912b4",
+    "f330c190d65a6500dddc90970ba812613b141d4d"
+   ],
+   "per_run_f": [
+    [
+     32.538,
+     40.17,
+     33.74,
+     30.794,
+     38.735
+    ],
+    [
+     32.865,
+     40.915,
+     36.59,
+     27.769,
+     41.303
+    ],
+    [
+     33.52,
+     40.55,
+     36.59,
+     29.329,
+     39.658
+    ]
+   ]
+  },
+  "lrstudy_prlvs_self_attention": {
+   "f_score": {
+    "mean": 35.9724724958261,
+    "std_across_folds": 4.273369881183082,
+    "std_across_seeds": 0.6465785109450729,
+    "per_fold_mean_over_seeds": [
+     34.898,
+     39.996,
+     34.956,
+     29.868,
+     40.144
+    ],
+    "per_seed_mean_over_folds": [
+     36.032,
+     35.298,
+     36.587
+    ],
+    "min_run": 28.340029485867426,
+    "max_run": 41.7968696698195
+   },
+   "kendall_tau": 0.0012976186225035534,
+   "spearman_rho": 0.0014127672872204658,
+   "train_minutes_per_run": 18.316362155543434,
+   "eval_seconds_per_fold": 3.110999170939128,
+   "n_parameters": 2633479,
+   "git_commit": [
+    "107282be0e9a19d0f8cd7c29827ac083473046e6",
+    "185be392db918e3cf99bfead5c9b449e391a4301",
+    "3fcfe04e3b4a1cd398bbfd4d4542899c71209b82",
+    "4ab84d5e2672d4ab574a85566a8a438ac84f2767",
+    "98a5f35879ccb5bd00d0526a045b1ab3b87656db",
+    "a242e686e293909209734f83b494cdd0291788fe"
+   ],
+   "per_run_f": [
+    [
+     35.761,
+     41.24,
+     36.175,
+     28.727,
+     38.256
+    ],
+    [
+     32.927,
+     39.021,
+     34.407,
+     28.34,
+     41.797
+    ],
+    [
+     36.005,
+     39.729,
+     34.287,
+     32.536,
+     40.379
+    ]
+   ]
+  },
+  "lrstudy_prlvs_cross_attention": {
+   "f_score": {
+    "mean": 35.21874600654651,
+    "std_across_folds": 3.676068314127345,
+    "std_across_seeds": 0.6209563761586359,
+    "per_fold_mean_over_seeds": [
+     32.532,
+     38.899,
+     35.873,
+     30.426,
+     38.364
+    ],
+    "per_seed_mean_over_folds": [
+     34.789,
+     35.931,
+     34.936
+    ],
+    "min_run": 27.955072923825888,
+    "max_run": 42.63982194037628
+   },
+   "kendall_tau": 0.0059132700315676625,
+   "spearman_rho": 0.006554722017221312,
+   "train_minutes_per_run": 22.412319990264045,
+   "eval_seconds_per_fold": 3.635611867904663,
+   "n_parameters": 2634503,
+   "git_commit": [
+    "344e3cd640244133e8ae621120530ea49834180d",
+    "73cb8756560c734567db8b942cace1b1a9092df7",
+    "9208211cce293b71e4a27a89293e9b247c4a6d00",
+    "9efba3cf252bd244ac96857b08e644050f5a83e1",
+    "ab0435020e95ca3eaa8b742e83ed79b34cf090cd",
+    "bf9824347e9f7c3cc89ea31597a311019b34a40b",
+    "d2beb1245614722be990b11d31c727535280f7be"
+   ],
+   "per_run_f": [
+    [
+     32.034,
+     36.1,
+     35.869,
+     34.46,
+     35.482
+    ],
+    [
+     34.929,
+     42.64,
+     35.658,
+     27.955,
+     38.472
+    ],
+    [
+     30.633,
+     37.956,
+     36.092,
+     28.862,
+     41.139
+    ]
+   ]
+  }
+ },
+ "random": {
+  "random_keyframes": {
+   "f_score_mean": 35.68769065283645,
+   "std_across_folds": 5.325881314899512,
+   "per_fold": [
+    33.984,
+    39.569,
+    35.68,
+    27.778,
+    41.427
+   ],
+   "kendall_tau": 0.005479034783318639,
+   "spearman_rho": 0.006074815895016123
+  },
+  "random_scores": {
+   "f_score_mean": 40.82475684623113,
+   "std_across_folds": 7.74194880384626,
+   "per_fold": [
+    30.406,
+    50.764,
+    44.133,
+    36.455,
+    42.365
+   ],
+   "kendall_tau": -0.0007385063230305091,
+   "spearman_rho": -0.00040239903580912927
+  }
+ },
+ "comparisons": {
+  "lrstudy_prlvs_baseline vs random_keyframes": {
+   "mean_diff": -0.016688202746598553,
+   "n_runs": 15,
+   "wins": 7,
+   "losses": 8,
+   "wilcoxon_runs_p": 0.8646775535945274,
+   "wilcoxon_folds_p": 0.8125,
+   "bootstrap95_runs": [
+    -0.7769902907386408,
+    0.7362895947151494
+   ]
+  },
+  "lrstudy_prlvs_self_attention vs random_keyframes": {
+   "mean_diff": 0.28478184298965276,
+   "n_runs": 15,
+   "wins": 9,
+   "losses": 6,
+   "wilcoxon_runs_p": 0.67877197265625,
+   "wilcoxon_folds_p": 0.8125,
+   "bootstrap95_runs": [
+    -0.6072019521679366,
+    1.21701523197415
+   ]
+  },
+  "lrstudy_prlvs_self_attention vs lrstudy_prlvs_baseline": {
+   "mean_diff": 0.3014700457362513,
+   "n_runs": 15,
+   "wins": 9,
+   "losses": 6,
+   "wilcoxon_runs_p": 0.45428466796875,
+   "wilcoxon_folds_p": 0.8125,
+   "bootstrap95_runs": [
+    -0.6326571550260159,
+    1.2573786087411416
+   ]
+  },
+  "lrstudy_prlvs_cross_attention vs random_keyframes": {
+   "mean_diff": -0.46894464628994303,
+   "n_runs": 15,
+   "wins": 7,
+   "losses": 8,
+   "wilcoxon_runs_p": 0.5614013671875,
+   "wilcoxon_folds_p": 0.625,
+   "bootstrap95_runs": [
+    -1.8985622379209945,
+    1.0329123888073106
+   ]
+  },
+  "lrstudy_prlvs_cross_attention vs lrstudy_prlvs_baseline": {
+   "mean_diff": -0.4522564435433445,
+   "n_runs": 15,
+   "wins": 6,
+   "losses": 9,
+   "wilcoxon_runs_p": 0.42120361328125,
+   "wilcoxon_folds_p": 0.4375,
+   "bootstrap95_runs": [
+    -1.5635063764761274,
+    0.6927822604300017
+   ]
+  }
+ },
+ "missing": {},
+ "setting": "learning-rate study (lr 1e-4, not a paper setting)"
+}

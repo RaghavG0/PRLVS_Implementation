@@ -1,0 +1,19 @@
+# Learning-rate selection run (NOT a paper setting). Selected by training reward only.
+name: lrsel_baseline_lr1e3
+encoder: lstm
+K: 10
+feat_dim: 1024
+hidden_dim: 256
+tau_l: n_over_50
+tau_s: 1
+T: 50
+r_vr_mode: drdsn
+r_h_mode: log
+epochs: 300
+lr: 1.0e-3
+weight_decay: 1.0e-5
+gamma: 0.99
+E_c: 10
+grad_clip: 1.0
+summary_proportion: 0.15
+eval_inits: 5

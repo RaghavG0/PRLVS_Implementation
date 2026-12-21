@@ -1,0 +1,74 @@
+{
+ "prlvs_baseline": {
+  "r_vd_init": 0.9845549945831299,
+  "r_vd_final": 0.9758142062822978,
+  "r_vr_init": 0.5828339412212372,
+  "r_vr_final": 0.5795492107073466,
+  "steps": 30.498666666666665,
+  "early_stop": 0.592,
+  "frames_changed": 2.469333333333333,
+  "r_v_init": 0.7836944679021836,
+  "r_v_final": 0.7776817084948222,
+  "n_episodes": 375
+ },
+ "prlvs_self_attention": {
+  "r_vd_init": 0.9845549945831299,
+  "r_vd_final": 0.9732769417762757,
+  "r_vr_init": 0.5828339412212372,
+  "r_vr_final": 0.5817616669336955,
+  "steps": 29.456,
+  "early_stop": 0.6426666666666667,
+  "frames_changed": 2.981333333333333,
+  "r_v_init": 0.7836944679021836,
+  "r_v_final": 0.7775193043549855,
+  "n_episodes": 375
+ },
+ "prlvs_cross_attention": {
+  "r_vd_init": 0.9845549945831299,
+  "r_vd_final": 0.9729402694702148,
+  "r_vr_init": 0.5828339412212372,
+  "r_vr_final": 0.5814037344455719,
+  "steps": 28.17866666666667,
+  "early_stop": 0.6933333333333334,
+  "frames_changed": 2.7973333333333334,
+  "r_v_init": 0.7836944679021836,
+  "r_v_final": 0.7771720019578934,
+  "n_episodes": 375
+ },
+ "lrstudy_prlvs_baseline": {
+  "r_vd_init": 0.9845549945831299,
+  "r_vd_final": 0.975471873442332,
+  "r_vr_init": 0.5828339412212372,
+  "r_vr_final": 0.5789330965677897,
+  "steps": 29.432,
+  "early_stop": 0.6053333333333333,
+  "frames_changed": 2.1573333333333333,
+  "r_v_init": 0.7836944679021836,
+  "r_v_final": 0.7772024850050608,
+  "n_episodes": 375
+ },
+ "lrstudy_prlvs_self_attention": {
+  "r_vd_init": 0.9845549945831299,
+  "r_vd_final": 0.9739962623914082,
+  "r_vr_init": 0.5828339412212372,
+  "r_vr_final": 0.5811435713768005,
+  "steps": 28.477333333333334,
+  "early_stop": 0.632,
+  "frames_changed": 2.2293333333333334,
+  "r_v_init": 0.7836944679021836,
+  "r_v_final": 0.7775699168841044,
+  "n_episodes": 375
+ },
+ "lrstudy_prlvs_cross_attention": {
+  "r_vd_init": 0.9845549945831299,
+  "r_vd_final": 0.9727923995653788,
+  "r_vr_init": 0.5828339412212372,
+  "r_vr_final": 0.5812387936909994,
+  "steps": 30.872,
+  "early_stop": 0.6453333333333333,
+  "frames_changed": 2.9466666666666668,
+  "r_v_init": 0.7836944679021836,
+  "r_v_final": 0.7770155966281891,
+  "n_episodes": 375
+ }
+}

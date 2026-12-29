@@ -43,6 +43,26 @@ FastAPI on Render (Docker, FFmpeg) ── one worker thread, in-memory job table
 | Cut and encode | 0.9 s |
 | Peak memory | ~200 MB |
 
+Live (Render free plan, 0.1 CPU): the same clip gave the same 7.0 s summary (2 of 12 shots, 2 of 10 key frames
+moved in 8 policy steps) in 81 s of processing, 50 s of it GoogLeNet.
+
+Live URLs: page https://prlvs-summariser.vercel.app, API https://prlvs-summariser-api.onrender.com. The Vercel
+project was deployed by uploading `webapp/web` through the Vercel API, because the Vercel account is not linked to
+GitHub; linking it in Vercel's project settings turns on deploy-on-push. The Render service auto-deploys on pushes
+that touch `webapp/api`.
+
+## Training: offline only
+
+The model is trained once, offline (`scripts/train_deploy_model.py`, all 25 SumMe videos, paper settings), and the
+weights are frozen into the image. The server never trains. Reasons: the PRLVS reward is unsupervised and users give
+no labels, so retraining on uploads only refits the same reward; there is no way to check an update automatically
+(the model already scores about the same as random key frames); the free server has 0.1 CPU; learning from public
+uploads invites poisoning; frozen weights keep every result traceable to one model version.
+
+When feedback exists (thumbs up/down, watch-through), retrain as an offline batch weekly or once ~1,000 new rated
+videos arrive, warm-started from the current weights; release only if SumMe/TVSum cross-validation does not drop and
+the model beats the random-key-frame control; shadow, then 10% traffic; keep versioned weights for one-step rollback.
+
 ## Scaling path
 
 1. **Today:** one instance; API and worker in one process; jobs in memory; local temp files. Limits: one video at a

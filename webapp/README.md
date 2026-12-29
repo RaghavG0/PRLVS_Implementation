@@ -14,12 +14,16 @@ webapp/
 1. **Sample**: FFmpeg keeps every round(fps/2)-th frame (about 2 per second), resized to 224×224, as the
    benchmark files do.
 2. **Features**: BVLC GoogLeNet pool5 (ONNX model zoo, run with ONNX Runtime), L2-normalised.
-3. **Shots**: kernel temporal segmentation with about one shot per 10 sampled frames (`app/kts.py`).
+3. **Scenes**: kernel temporal segmentation with about one shot per 10 sampled frames (`app/kts.py`).
 4. **PRLVS**: the baseline model at the paper's settings, trained on all 25 SumMe videos
    (`scripts/train_deploy_model.py`), run in NumPy (`app/prlvs.py`). Greedy actions from seed 0, so the same
    video always gives the same summary.
-5. **Select**: 0/1 knapsack over shots, capacity 15% of the video's length.
-6. **Render**: FFmpeg trims and concatenates the kept shots into H.264/AAC MP4.
+5. **Select** (`select_clips` in `app/pipeline.py`): nearby key frames in the same scene are grouped; each group
+   becomes a clip of 1.5–4 s centred on it and kept inside its scene; groups with more key frames go first until
+   the budget (15% of the video's length) is used. A 60 s video gives about 9 s from 4–6 parts of the video.
+   This differs from the benchmark protocol (whole shots + knapsack, still used in `src/evaluation`): whole
+   ~5 s shots let only one or two shots fit a 9 s budget, which made summaries of short videos one long clip.
+6. **Render**: FFmpeg trims the clips and concatenates them in time order into H.264/AAC MP4.
 
 Measured checks:
 

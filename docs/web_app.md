@@ -13,9 +13,9 @@ FastAPI on Render (Docker, FFmpeg) ── one worker thread, in-memory job table
    │
    ├─ 1 Sample    FFmpeg, every round(fps/2)-th frame → ~121 frames for 60 s
    ├─ 2 Features  BVLC GoogLeNet pool5, ONNX Runtime, batches of 8 → (n, 1024), L2-normalised
-   ├─ 3 Shots     kernel temporal segmentation, ~1 shot per 10 frames
+   ├─ 3 Scenes    kernel temporal segmentation, ~1 shot per 10 frames
    ├─ 4 PRLVS     two LSTM actor policies in NumPy, greedy, ≤ 50 steps, 10 key frames
-   ├─ 5 Select    0/1 knapsack over shots, capacity 15% of the duration
+   ├─ 5 Select    clips of 1.5–4 s centred on groups of key frames, up to 15% of the duration
    └─ 6 Render    FFmpeg trim + concat → H.264/AAC MP4 (faststart)
 ```
 
@@ -30,7 +30,7 @@ FastAPI on Render (Docker, FFmpeg) ── one worker thread, in-memory job table
 | Sampling | Every round(fps/2)-th frame | Matches how the benchmark sampled; FFmpeg's `fps=2` filter dropped the match to 0.85 |
 | Shots | KTS with n/10 segments | The SumMe/TVSum files have almost exactly one change point per 10 sampled frames |
 | Model | PRLVS baseline, paper settings, trained on all 25 SumMe videos; NumPy runtime | Cross-validation numbers are already reported; NumPy keeps the image small and is tested to match PyTorch decision for decision |
-| Length | Knapsack at 15% | The evaluation protocol's budget |
+| Length and clips | Clips of 1.5–4 s centred on groups of key frames, inside their scene; groups with more key frames first; total 15% | The benchmark's whole-shot knapsack fits only 1–2 of the ~5 s shots into 9 s, so a short video's summary was one long clip from one place. Centred clips spread the summary over the video and use the whole budget. The research evaluation keeps the benchmark rule. |
 
 ## Measured (60 s clip, one CPU core)
 

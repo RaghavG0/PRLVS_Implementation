@@ -4,10 +4,13 @@ export const LIMITS = { maxSeconds: 60, minSeconds: 6, maxMB: 50 };
 
 export type Shot = { start: number; end: number; score: number; chosen: boolean };
 
+export type Clip = { start: number; end: number; keyframes: number };
+
 export type SummaryResult = {
   input_seconds: number;
   sampled_frames: number;
   shots: Shot[];
+  clips: Clip[];
   keyframes_start: number[];
   keyframes_final: number[];
   frames_changed: number;

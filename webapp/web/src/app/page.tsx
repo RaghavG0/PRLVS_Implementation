@@ -3,10 +3,10 @@ import Summarizer from "@/components/Summarizer";
 const STEPS = [
   { n: "1", title: "Sample", body: "FFmpeg keeps about 2 frames per second: a 60 s clip becomes ~120 frames." },
   { n: "2", title: "Features", body: "GoogLeNet (ONNX Runtime) turns each frame into a 1024-number vector, the same features PRLVS was trained on." },
-  { n: "3", title: "Shots", body: "Kernel temporal segmentation splits the video into shots of about 5 s where the content changes." },
+  { n: "3", title: "Scenes", body: "Kernel temporal segmentation splits the video into scenes (shots) of about 5 s where the content changes." },
   { n: "4", title: "PRLVS", body: "Two LSTM policies edit 10 key frames: one picks a frame, the other moves it left or right." },
-  { n: "5", title: "Select", body: "A 0/1 knapsack keeps the shots that hold key frames, up to 15% of the video's length." },
-  { n: "6", title: "Render", body: "FFmpeg cuts and joins the kept shots into an H.264 MP4 that plays in any browser." },
+  { n: "5", title: "Select", body: "Each group of nearby key frames becomes a short clip centred on it, inside its scene; groups with more key frames go first, up to 15% of the video's length." },
+  { n: "6", title: "Render", body: "FFmpeg cuts the clips and joins them in time order into an H.264 MP4 that plays in any browser." },
 ];
 
 export default function Home() {
@@ -24,7 +24,7 @@ export default function Home() {
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-base text-slate-400 sm:text-lg">
             Upload a clip of 6–60 seconds. PRLVS, a progressive reinforcement-learning summariser reproduced on the SumMe
-            benchmark, picks key frames, and the matching shots are joined into a summary of at most 15% of the length.
+            benchmark, picks key frames, and short clips around them are joined into a summary of at most 15% of the length.
           </p>
         </header>
 

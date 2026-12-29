@@ -1,0 +1,14 @@
+# Render blueprint for the summariser API (the same settings the service was created with).
+services:
+  - type: web
+    name: prlvs-summariser-api
+    runtime: docker
+    plan: free
+    rootDir: webapp/api
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: SUMMARY_BUDGET
+        value: "0.15"

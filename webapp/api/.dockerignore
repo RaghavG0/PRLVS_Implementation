@@ -1,0 +1,5 @@
+model/googlenet_pool5.onnx
+tests
+__pycache__
+*.pyc
+.pytest_cache

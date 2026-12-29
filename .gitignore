@@ -20,3 +20,12 @@ checkpoints/
 *.log
 .DS_Store
 .vscode/
+
+# web app
+webapp/api/model/googlenet_pool5.onnx
+webapp/web/node_modules/
+webapp/web/.next/
+webapp/web/out/
+webapp/web/next-env.d.ts
+__pycache__/
+.pytest_cache/

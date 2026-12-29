@@ -43,8 +43,10 @@ FastAPI on Render (Docker, FFmpeg) ── one worker thread, in-memory job table
 | Cut and encode | 0.9 s |
 | Peak memory | ~200 MB |
 
-Live (Render free plan, 0.1 CPU): the same clip gave the same 7.0 s summary (2 of 12 shots, 2 of 10 key frames
-moved in 8 policy steps) in 81 s of processing, 50 s of it GoogLeNet.
+Live (Render free plan, 0.1 CPU): the same clip gives a 9.0 s summary made of 6 clips of 1.5 s from 12 scenes
+(2 of 10 key frames moved in 8 policy steps) in about 90 s of processing, about 50 s of it GoogLeNet. With the first
+version (whole shots + knapsack) the same clip gave 7.0 s from 2 shots, and a 47 s upload gave a single 5 s clip
+from the start of the video; that is why selection changed.
 
 Live URLs: page https://prlvs-summariser.vercel.app, API https://prlvs-summariser-api.onrender.com. The Vercel
 project was deployed by uploading `webapp/web` through the Vercel API, because the Vercel account is not linked to

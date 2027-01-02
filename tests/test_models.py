@@ -111,3 +111,19 @@ def test_lookahead_policies_shapes_and_candidate_order():
     hl, hv = h(obs)
     vl, vv = v(obs, torch.tensor([1, 0, 2, 1, 1]))
     assert hl.shape == (5, 3) and hv.shape == (5,) and vl.shape == (5, 4) and vv.shape == (5,)
+
+
+def test_aux_importance_loss_trains_importance_head(video):
+    import numpy as np
+
+    from src.config import Config
+    from src.rl.trainer import PRLVSTrainer
+
+    cfg = Config(name="aux", lookahead=True, aux_importance=1.0, T=6, E_c=1, lr=1e-3, r_h_mode="f_score", r_v_mode="f_score")
+    tr = PRLVSTrainer(cfg, 0)
+    losses = [tr.train_step(video)["aux_loss"] for _ in range(30)]
+    assert losses[0] > 0 and np.mean(losses[-5:]) < losses[0]
+    assert Config(name="plain", lookahead=True).lookahead  # no aux head unless asked
+    from src.models.actor_critic import build_policies
+    h, _ = build_policies(Config(name="plain", lookahead=True))
+    assert h.cand_enc.imp is None

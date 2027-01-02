@@ -1,0 +1,73 @@
+{
+ "prlvs_sv_lr1e4": {
+  "folds": [
+   {
+    "fold": 0,
+    "train": {
+     "policy": 37.77,
+     "start": 35.98,
+     "gain": 1.79
+    },
+    "test": {
+     "policy": 34.08,
+     "start": 33.98,
+     "gain": 0.09
+    }
+   },
+   {
+    "fold": 1,
+    "train": {
+     "policy": 34.66,
+     "start": 33.58,
+     "gain": 1.08
+    },
+    "test": {
+     "policy": 38.08,
+     "start": 39.57,
+     "gain": -1.49
+    }
+   },
+   {
+    "fold": 2,
+    "train": {
+     "policy": 35.41,
+     "start": 35.64,
+     "gain": -0.23
+    },
+    "test": {
+     "policy": 37.47,
+     "start": 35.68,
+     "gain": 1.79
+    }
+   },
+   {
+    "fold": 3,
+    "train": {
+     "policy": 37.48,
+     "start": 36.59,
+     "gain": 0.89
+    },
+    "test": {
+     "policy": 30.04,
+     "start": 27.78,
+     "gain": 2.26
+    }
+   },
+   {
+    "fold": 4,
+    "train": {
+     "policy": 34.63,
+     "start": 33.37,
+     "gain": 1.26
+    },
+    "test": {
+     "policy": 40.73,
+     "start": 41.43,
+     "gain": -0.69
+    }
+   }
+  ],
+  "mean_train_gain": 0.96,
+  "mean_test_gain": 0.39
+ }
+}

@@ -93,12 +93,19 @@ class PRLVSTrainer:
         active = self.active_policy()
         self.h_policy.train()
         self.v_policy.train()
-        traj = rollout(self.make_env(video), self.h_policy, self.v_policy, self.cfg.T, self.rng)
+        traj = rollout(self.make_env(video), self.h_policy, self.v_policy, self.cfg.T, self.rng, self.cfg.mask_invalid)
         rewards = traj.r_h if active == "horizontal" else traj.r_v
         returns = discounted_returns(rewards, self.cfg.gamma, self._bootstrap(traj, active))
         log_probs, values = evaluate_actions(traj, self.h_policy, self.v_policy, active)
         actor, critic = a2c_losses(log_probs, values, returns)
         loss = actor + critic  # Eq. 14 under the Algorithm-1 reading of lambda
+        aux = torch.zeros(())
+        if self.cfg.aux_importance > 0:  # our extension: supervised importance loss on the active policy's encoder
+            pol = self.h_policy if active == "horizontal" else self.v_policy
+            gt = np.asarray(video.gtscore, dtype=np.float32)
+            target = torch.from_numpy((gt - gt.min()) / (gt.max() - gt.min() + 1e-8))
+            aux = F.mse_loss(pol.cand_enc.importance(torch.from_numpy(video.features)), target)
+            loss = loss + self.cfg.aux_importance * aux
         self.optimizer.zero_grad(set_to_none=True)
         loss.backward()
         params = list((self.h_policy if active == "horizontal" else self.v_policy).parameters())
@@ -111,6 +118,7 @@ class PRLVSTrainer:
             "loss": float(loss.detach()),
             "actor_loss": float(actor.detach()),
             "critic_loss": float(critic.detach()),
+            "aux_loss": float(aux.detach()),
             "mean_r_h": float(np.mean(traj.r_h)),
             "mean_r_v": float(np.mean(traj.r_v)),
             "episode_len": float(len(traj)),
@@ -125,7 +133,8 @@ class PRLVSTrainer:
         """Greedy key-frame selection from a fixed initial summary (seeded by ``init_seed``)."""
         self.h_policy.eval()
         self.v_policy.eval()
-        return greedy_summary(self.make_env(video, training=False), self.h_policy, self.v_policy, self.cfg.T, np.random.default_rng(init_seed))
+        return greedy_summary(self.make_env(video, training=False), self.h_policy, self.v_policy, self.cfg.T, np.random.default_rng(init_seed),
+                              self.cfg.mask_invalid)
 
     # ---- checkpoints -------------------------------------------------------
     def save(self, path: str | Path, **meta) -> None:

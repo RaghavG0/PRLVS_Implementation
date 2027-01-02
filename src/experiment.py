@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import dataclasses
 import json
 import logging
 import platform
@@ -45,6 +46,13 @@ def run_fold(
         val_keys = sorted(np.random.default_rng(1000 + fold).choice(train_keys, cfg.val_videos, replace=False).tolist(), key=keys.index)
         train_keys = [k for k in train_keys if k not in set(val_keys)]
     train = [videos[k] for k in train_keys if videos[k].n_steps > cfg.K]
+    extra_keys: list[str] = []
+    for path in cfg.extra_train_h5:
+        tag = Path(path).stem.replace("eccv16_dataset_", "").split("_google")[0]
+        for k, v in load_videos(path).items():
+            if v.n_steps > cfg.K:
+                train.append(dataclasses.replace(v, key=f"{tag}/{k}"))
+                extra_keys.append(f"{tag}/{k}")
     test_keys = split["test_keys"]
 
     trainer = PRLVSTrainer(cfg, seed)
@@ -113,6 +121,7 @@ def run_fold(
         "fold": fold,
         "seed": seed,
         "train_keys": train_keys,
+        "extra_train_keys": extra_keys,
         "model_selection": selection,
         "test_keys": test_keys,
         "train_seconds": train_seconds,

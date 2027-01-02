@@ -126,3 +126,51 @@ lr 1e-3 does raise the episode return (0.007 → 0.036), so the optimiser works.
 - The paper's 46.3% cannot be reached with what the paper describes under an evaluation that never looks at test
   videos. The test-set checkpoint picking in the original code is enough to produce ~46–48% from random selectors
   (Section 1).
+
+## 6. More training data, and what limits PRLVS (2 Jan 2027, part 2)
+
+The user asked us to train on more and longer videos, deviating from the paper where needed while keeping the core
+algorithm (two policies, A2C, progressive rewards) and the attention extension. We added the paper's own
+**Augmented** setting (Table 5, following [8]): TVSum 50 + OVP 50 + YouTube 39 videos join every fold's training
+set, and the SumMe test folds are unchanged. See `data/README.md` and `scripts/prepare_extra_data.py`. The
+extra videos average 198–470 sampled frames, against 293 for SumMe, and the longest has 1,518.
+
+### Limit checks
+
+| Check | Script | Result |
+|---|---|---|
+| Does the trained policy improve its *own training* videos? | `audit/train_vs_test.py` | +0.96 F on training videos, +0.39 on test (`prlvs_sv_lr1e4`, 5 folds). It is not overfitting; it barely learns at all |
+| What does it do at test time? | fold records | ~16–24 moves (median 16), but only 2–3 of the 10 frames ever move |
+| How much "which frames matter" signal do the features hold? MLP trained directly on human scores | `audit/feature_learnability.py` | top-10 frames: SumMe train only 34.2, + extra 37.3, extra only 39.2. One frame per shot: 37.4 / 38.9 / 41.1. Dense scores: 39.6 / 41.8 / 42.5 (random scores 40.8) |
+| How far do the paper's moves get if they follow that learned score perfectly? | `audit/guided_ceiling.py`, `audit/guided_tau.py` | τ_l = N/50 (paper): 36.0 (T = 20), the same as random. With T = 50: N/20: 38.1. N/10: 38.6. N/5: 38.6 |
+| Same with the *true* F-score as guide (oracle, Section 4) | `audit/reachable_ceiling.py` | 51.05 |
+
+Three things limit PRLVS here:
+
+1. **Little learnable signal.** Even a directly supervised scorer that picks 10 frames reaches only 37–41% on
+   SumMe. More data helps it by +3.7 F, and SumMe's own labels add little.
+2. **Local moves from a random start.** Following a learned score with the paper's moves (±N/50, ±1) gains
+   nothing over the random start. Only the true F (oracle) makes those moves useful. Bigger moves raise the
+   guided ceiling to ~38.6.
+3. **The RL signal is weak.** The ΔF reward is mostly 0, because most moves stay in the same shot. The policies
+   gain only ~1 F even on the videos they were trained on.
+
+### Augmented-setting pilots (fold 0, seed 0, random key frames = 33.98)
+
+All use lr 1e-4, 60 epochs (159 training videos, ~9.5k updates) and model selection on 4 held-out SumMe
+training videos every 5 epochs.
+
+| Config | What changes | F |
+|---|---|---:|
+| `prlvs_aug` | paper PRLVS (unsupervised rewards) + extra videos | 33.00 |
+| `prlvs_sv_aug` | ΔF reward for both policies | 33.27 |
+| `prlvs_sv_cross_aug` | + cross-attention | 33.46 |
+| `prlvs_sv_self_aug` | + self-attention | 30.24 |
+| `prlvs_fix_aug` | ΔF + masked invalid moves (episodes run T = 20) + lookahead heads + auxiliary importance loss | 34.61 (last epoch 35.58) |
+| `prlvs_fix_cross_aug` | same + cross-attention | 34.42 |
+| `prlvs_fix_tau10_aug` | same as `prlvs_fix_aug` with τ_l = N/10 | 32.22 |
+
+One fold has a noise level of about ±2 F, so none of these shows clear learning. The paper reports 49.7% for this
+setting; paper PRLVS gets 33.0 here. More data on its own does not help the RL policy. It does help a supervised
+importance model, which sets the realistic target: about 38–39% with PRLVS-style moves, and about 41% with free
+selection of 10 frames.

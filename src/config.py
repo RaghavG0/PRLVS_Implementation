@@ -22,6 +22,9 @@ class Config:
     dataset: str = "summe"
     h5_path: str = "data/eccv16_dataset_summe_google_pool5.h5"
     split_path: str = "splits/summe_5fold.json"
+    # Augmented setting (paper Table 5, following [8]): every video in these files is added to the TRAINING set of
+    # every fold. Never used for validation or test. Empty = canonical setting (only the fold's own training videos).
+    extra_train_h5: list = field(default_factory=list)
 
     # model (paper §4.3)
     encoder: str = "lstm"  # lstm | self_attention | cross_attention
@@ -33,9 +36,15 @@ class Config:
 
     # environment (paper §3.1, §4.3)
     K: int = 10
-    tau_l: str = "n_over_50"  # "n_over_50" (§3.1) or an integer string such as "5" (§4.3)
+    tau_l: str = "n_over_50"  # "n_over_50" (§3.1) or an integer string such as "5" (§4.3); "n_over_<d>" = our variants
     tau_s: int = 1
     T: int = 50  # unspecified in paper
+    # Our change (not the paper): False = Eq. 15, an order-breaking move ends the episode. True = such moves are
+    # masked out of the vertical policy, so every episode (training and test) runs T steps.
+    mask_invalid: bool = False
+    # Our extension: weight of an auxiliary loss that teaches the lookahead candidate encoders to predict each
+    # training frame's human importance (h5 gtscore, min-max scaled per video). 0 = off. Needs lookahead.
+    aux_importance: float = 0.0
 
     # rewards (paper §3.2)
     r_vr_mode: str = "drdsn"  # drdsn | literal  (Eq. 4 is ambiguous)
@@ -71,7 +80,9 @@ class Config:
 
     @property
     def tau_l_value(self) -> str | int:
-        return self.tau_l if self.tau_l == "n_over_50" else int(self.tau_l)
+        if self.tau_l.startswith("n_over_") and int(self.tau_l[7:]) > 0:
+            return self.tau_l
+        return int(self.tau_l)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -101,6 +112,8 @@ def load_config(path: str | Path, **overrides: Any) -> Config:
 
 
 def validate(cfg: Config) -> None:
+    if cfg.aux_importance > 0 and not cfg.lookahead:
+        raise ValueError("aux_importance needs lookahead: true")
     if cfg.encoder not in {"lstm", "self_attention", "cross_attention"}:
         raise ValueError(f"encoder must be lstm|self_attention|cross_attention, got {cfg.encoder}")
     if cfg.r_vr_mode not in {"drdsn", "literal"}:

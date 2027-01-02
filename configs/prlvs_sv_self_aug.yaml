@@ -1,0 +1,30 @@
+# F-score reward for both policies + self-attention encoder (the project's extension), Augmented setting.
+# Augmented setting (paper Table 5, following [8]): TVSum 50 + OVP 50 + YouTube 39 videos are added to every fold's
+# training set; SumMe test folds unchanged. 60 epochs (159 training videos => ~9.5k updates, 2x the canonical runs),
+# lr 1e-4. Model selection on 4 held-out SumMe training videos, every 5 epochs; test videos are never used.
+name: prlvs_sv_self_aug
+encoder: self_attention
+K: 10
+feat_dim: 1024
+hidden_dim: 256
+tau_l: n_over_50
+tau_s: 1
+T: 50
+r_vr_mode: drdsn
+r_h_mode: f_score
+r_v_mode: f_score
+f_reward_reduce: max
+epochs: 60
+lr: 1.0e-4
+weight_decay: 1.0e-5
+gamma: 0.99
+E_c: 10
+grad_clip: 1.0
+summary_proportion: 0.15
+eval_inits: 5
+val_videos: 4
+val_every: 5
+extra_train_h5:
+  - data/extra/eccv16_dataset_tvsum_google_pool5.h5
+  - data/extra/eccv16_dataset_ovp_google_pool5_complete.h5
+  - data/extra/eccv16_dataset_youtube_google_pool5_complete.h5

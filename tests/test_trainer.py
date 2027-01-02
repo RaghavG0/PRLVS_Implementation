@@ -120,3 +120,24 @@ def test_batched_recompute_matches_stepwise(cfg, video):
                 logits, v = tr.v_policy(o, torch.tensor([traj.a_h[t]]))
                 ref = torch.log_softmax(logits, -1)[0, traj.a_v[t]]
             assert torch.allclose(lp[t], ref, atol=1e-5) and torch.allclose(val[t], v[0], atol=1e-5)
+
+
+def test_masked_invalid_moves_run_full_episodes(video):
+    import dataclasses
+
+    from src.models.actor_critic import build_policies
+
+    cfg = Config(name="mask", T=40, K=10, tau_l="20", mask_invalid=True)  # big moves: crossings are frequent
+    h, v = build_policies(cfg)
+    tr = PRLVSTrainer(cfg, 0)
+    for seed in range(5):
+        traj = rollout(tr.make_env(video), h, v, cfg.T, np.random.default_rng(seed), mask_invalid=True)
+        assert len(traj) == cfg.T and not traj.done
+        assert len(traj.v_masks) == cfg.T
+        lp, _ = evaluate_actions(traj, h, v, "vertical")
+        assert torch.isfinite(lp).all()  # no chosen action was masked
+    _, final, steps = tr.summarise(video, 0)
+    assert np.all(np.diff(final) > 0) and steps == cfg.T
+    unmasked = dataclasses.replace(cfg, mask_invalid=False)
+    ends = [len(rollout(PRLVSTrainer(unmasked, 0).make_env(video), h, v, 40, np.random.default_rng(s))) for s in range(5)]
+    assert min(ends) < 40  # the paper's rule does end episodes early here

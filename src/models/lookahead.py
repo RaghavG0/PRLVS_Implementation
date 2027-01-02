@@ -14,19 +14,32 @@ import torch
 import torch.nn as nn
 
 
+def tau_l_steps(tau_l: int | str, n: int) -> int:
+    """'n_over_<d>' -> max(1, n // d); an integer -> itself."""
+    return max(1, n // int(tau_l[7:])) if isinstance(tau_l, str) and tau_l.startswith("n_over_") else int(tau_l)
+
+
 def candidate_positions(positions: torch.Tensor, n: int, tau_l: int | str, tau_s: int) -> torch.Tensor:
     """(B, K) sub-sampled positions -> (B, K, 4) candidate positions in the environment's action order
     (left markedly, right markedly, left marginally, right marginally), clipped to the video."""
-    tl = max(1, n // 50) if tau_l == "n_over_50" else int(tau_l)
+    tl = tau_l_steps(tau_l, n)
     deltas = torch.tensor([-tl, tl, -tau_s, tau_s], device=positions.device)
     return (positions.long().unsqueeze(-1) + deltas).clamp(0, n - 1)
 
 
 class CandidateEncoder(nn.Module):
-    def __init__(self, feat_dim: int, hidden_dim: int, tau_l: int | str, tau_s: int) -> None:
+    def __init__(self, feat_dim: int, hidden_dim: int, tau_l: int | str, tau_s: int, aux: bool = False) -> None:
         super().__init__()
         self.proj = nn.Linear(feat_dim, hidden_dim)
         self.tau_l, self.tau_s = tau_l, tau_s
+        # Auxiliary importance head (our extension, used only when cfg.aux_importance > 0): trained to predict the
+        # human importance score of a frame from proj(frame), so the embeddings the lookahead heads compare carry
+        # "how important is this frame" information. It never sees test labels and adds no input at test time.
+        self.imp = nn.Sequential(nn.Tanh(), nn.Linear(hidden_dim, 1)) if aux else None
+
+    def importance(self, frames: torch.Tensor) -> torch.Tensor:
+        """(N, D) frame features -> (N,) predicted importance."""
+        return self.imp(self.proj(frames)).squeeze(-1)
 
     def forward(self, feats: torch.Tensor, positions: torch.Tensor, video: torch.Tensor):
         """Returns proj(selected) (B, K, H) and proj(candidates) (B, K, 4, H)."""

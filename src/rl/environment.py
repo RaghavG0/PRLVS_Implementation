@@ -8,6 +8,7 @@ import numpy as np
 import torch
 
 from ..models.encoders import Observation
+from ..models.lookahead import tau_l_steps
 from .rewards import horizontal_reward, information, vertical_reward
 
 LEFT_MARKEDLY, RIGHT_MARKEDLY, LEFT_MARGINALLY, RIGHT_MARGINALLY = range(4)
@@ -47,7 +48,7 @@ class VideoSumEnv:
         if self.N < K + 1:
             raise ValueError(f"video has {self.N} frames, needs more than K={K}")
         self.K = K
-        self.tau_l = max(1, self.N // 50) if tau_l == "n_over_50" else int(tau_l)
+        self.tau_l = tau_l_steps(tau_l, self.N)
         self.tau_s = int(tau_s)
         self.r_vr_mode = r_vr_mode
         self.r_h_mode = r_h_mode
@@ -79,6 +80,16 @@ class VideoSumEnv:
             positions=idx.float().unsqueeze(0),
             video=self.features.unsqueeze(0) if self.include_video else None,
         )
+
+    def valid_moves(self, a_h: int) -> np.ndarray:
+        """(4,) bool: which vertical moves of frame ``a_h`` keep the key frames strictly ordered (Eq. 15)."""
+        out = np.zeros(4, dtype=bool)
+        for a_v, d in self.deltas.items():
+            new = int(np.clip(self.selected[a_h] + d, 0, self.N - 1))
+            lo = self.selected[a_h - 1] if a_h > 0 else -1
+            hi = self.selected[a_h + 1] if a_h < self.K - 1 else self.N
+            out[a_v] = lo < new < hi
+        return out
 
     def step(self, a_h: int, a_v: int, h_probs: torch.Tensor) -> StepResult:
         if not 0 <= a_h < self.K or not 0 <= a_v < 4:

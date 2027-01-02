@@ -1,4 +1,4 @@
-"""End-to-end summarisation: video file -> PRLVS key frames -> shots -> summary MP4."""
+"""End-to-end summarisation: video file -> PRLVS key frames -> clips around them -> summary MP4."""
 
 from __future__ import annotations
 
@@ -11,8 +11,63 @@ import numpy as np
 from . import video as vid
 from .features import FeatureExtractor
 from .kts import default_segments, segment
-from .knapsack import knapsack
 from .prlvs import PRLVSModel
+
+MIN_CLIP_SECONDS = 1.5  # shorter clips flash by too fast to follow
+MAX_CLIP_SECONDS = 4.0
+
+
+def _clusters(key_t, spans, length):
+    """Group key frames that lie in the same scene and within ``length`` seconds of the group's first frame."""
+    def scene_of(t):
+        return next((i for i, (a, b) in enumerate(spans) if a <= t < b), len(spans) - 1)
+
+    groups = []
+    for t in sorted(key_t):
+        sc = scene_of(t)
+        if groups and groups[-1]["scene"] == sc and t - groups[-1]["keys"][0] < length:
+            groups[-1]["keys"].append(t)
+        else:
+            groups.append({"scene": sc, "keys": [t]})
+    return groups
+
+
+def select_clips(key_t, spans, budget_s, min_len=MIN_CLIP_SECONDS, max_len=MAX_CLIP_SECONDS):
+    """Turn PRLVS key frames into a summary made of short clips centred on them.
+
+    1. Key frames in the same scene (KTS shot) that are close together are merged into one group.
+    2. Clip length L = budget / number of groups, kept between 1.5 s and 4 s.
+    3. Groups are ranked by how many key frames they hold (ties: earlier first); the top ones that fit the
+       budget each get a clip of length L centred on the group, moved if needed so it stays inside its scene.
+       The last clip is shortened so the total matches the budget.
+    4. Clips are played in time order.
+    Deterministic. This only decides what the web app plays; the research evaluation (whole shots + knapsack)
+    in src/evaluation is unchanged.
+    """
+    key_t = [float(t) for t in key_t]
+    budget_s = float(budget_s)
+    groups = _clusters(key_t, spans, 2.0)
+    length = min(max_len, max(min_len, budget_s / len(groups)))
+    groups = _clusters(key_t, spans, length)
+    length = min(max_len, max(min_len, budget_s / len(groups)))
+    ranked = sorted(groups, key=lambda g: (-len(g["keys"]), g["keys"][0]))
+
+    clips, left = [], budget_s
+    for g in ranked:
+        if left < 0.5:
+            break
+        a, b = spans[g["scene"]]
+        size = min(length, left, b - a)
+        centre = (g["keys"][0] + g["keys"][-1]) / 2
+        start = min(max(a, centre - size / 2), b - size)
+        clips.append({"start": start, "end": start + size, "scene": g["scene"], "keyframes": len(g["keys"])})
+        left -= size
+    clips.sort(key=lambda c: c["start"])
+    for prev, cur in zip(clips, clips[1:]):  # two groups pushed together inside one scene: no overlap
+        if cur["start"] < prev["end"]:
+            cur["start"] = prev["end"]
+    return [c for c in clips if c["end"] - c["start"] > 0.05]
+
 
 class Summariser:
     def __init__(self, googlenet_path: str, weights_path: str, budget: float = 0.15, threads: int = 1, seed: int = 0) -> None:
@@ -46,21 +101,13 @@ class Summariser:
         res = self.model.summarise(feats, seed=self.seed)
         timings["prlvs"] = time.perf_counter() - t
 
-        # key frames -> per-step scores -> mean score per shot -> knapsack on shot length (centiseconds)
-        score = np.zeros(n)
-        score[res["final"]] = 1.0
+        # key frames -> short clips spread across the video (see select_clips)
         spans = [(a * step_s, min(info.duration, (b + 1) * step_s)) for a, b in shots]
         spans[-1] = (spans[-1][0], info.duration)  # the last shot runs to the end of the video
-        values = [float(score[a : b + 1].mean()) for a, b in shots]
-        weights = [max(1, int(round((e - s) * 100))) for s, e in spans]
-        capacity = int(self.budget * info.duration * 100)
-        chosen = knapsack(values, weights, capacity)
-        if not chosen:  # every shot is longer than the budget: keep the best one, trimmed
-            best = int(np.argmax(values))
-            s, _ = spans[best]
-            spans[best] = (s, s + self.budget * info.duration)
-            chosen = [best]
-        segments = [spans[i] for i in chosen]
+        key_t = [(i + 0.5) * step_s for i in res["final"]]
+        clips = select_clips(key_t, spans, self.budget * info.duration)
+        segments = [(c["start"], c["end"]) for c in clips]
+        per_scene = np.bincount([c["scene"] for c in clips], minlength=len(spans))
 
         t = time.perf_counter()
         report("rendering summary", 0.0)
@@ -71,8 +118,9 @@ class Summariser:
         return {
             "input_seconds": round(info.duration, 2),
             "sampled_frames": n,
-            "shots": [{"start": round(s, 2), "end": round(e, 2), "score": round(v, 3), "chosen": i in chosen}
-                      for i, ((s, e), v) in enumerate(zip(spans, values))],
+            "shots": [{"start": round(a, 2), "end": round(b, 2), "score": 0.0, "chosen": bool(per_scene[i])}
+                      for i, (a, b) in enumerate(spans)],
+            "clips": [{"start": round(c["start"], 2), "end": round(c["end"], 2), "keyframes": c["keyframes"]} for c in clips],
             "keyframes_start": [round(i * step_s, 1) for i in res["initial"]],
             "keyframes_final": [round(i * step_s, 1) for i in res["final"]],
             "frames_changed": changed,

@@ -90,3 +90,66 @@ def test_cross_attention_cache_is_invalidated_by_updates():
     o2 = Observation(o.feats, o.positions, torch.randn(1, 40, 1024))  # different video, same shape
     with torch.no_grad():
         assert not torch.allclose(h(o2)[0], b)
+
+
+def test_lookahead_policies_shapes_and_candidate_order():
+    import torch
+
+    from src.config import Config
+    from src.models.actor_critic import build_policies
+    from src.models.encoders import Observation
+    from src.models.lookahead import candidate_positions
+
+    pos = torch.tensor([[0.0, 10.0, 99.0]])
+    c = candidate_positions(pos, 100, "n_over_50", 1)  # tau_l = 2
+    assert c[0, 1].tolist() == [8, 12, 9, 11] and c[0, 0, 0] == 0 and c[0, 2, 1] == 99  # clipped at the ends
+
+    cfg = Config(lookahead=True, K=3, feat_dim=16, hidden_dim=8, attn_heads=2)
+    h, v = build_policies(cfg)
+    video = torch.randn(1, 100, 16)
+    obs = Observation(feats=video[:, [0, 10, 99]].repeat(5, 1, 1), positions=pos.repeat(5, 1), video=video)
+    hl, hv = h(obs)
+    vl, vv = v(obs, torch.tensor([1, 0, 2, 1, 1]))
+    assert hl.shape == (5, 3) and hv.shape == (5,) and vl.shape == (5, 4) and vv.shape == (5,)
+
+
+def test_aux_importance_loss_trains_importance_head(video):
+    import numpy as np
+
+    from src.config import Config
+    from src.rl.trainer import PRLVSTrainer
+
+    cfg = Config(name="aux", lookahead=True, aux_importance=1.0, T=6, E_c=1, lr=1e-3, r_h_mode="f_score", r_v_mode="f_score")
+    tr = PRLVSTrainer(cfg, 0)
+    losses = [tr.train_step(video)["aux_loss"] for _ in range(30)]
+    assert losses[0] > 0 and np.mean(losses[-5:]) < losses[0]
+    assert Config(name="plain", lookahead=True).lookahead  # no aux head unless asked
+    from src.models.actor_critic import build_policies
+    h, _ = build_policies(Config(name="plain", lookahead=True))
+    assert h.cand_enc.imp is None
+
+
+def test_importance_guided_policy_follows_pretrained_head(video):
+    import numpy as np
+    import torch
+
+    from src.config import Config
+    from src.rl.trainer import PRLVSTrainer
+
+    cfg = Config(name="guided", lookahead=True, aux_importance=1.0, guided_beta=50.0, pretrain_importance_updates=200,
+                 mask_invalid=True, T=10, r_h_mode="f_score", r_v_mode="f_score")
+    tr = PRLVSTrainer(cfg, 0)
+    losses = tr.pretrain_importance([video], 200)
+    assert np.mean(losses[-20:]) < np.mean(losses[:20])
+    env = tr.make_env(video, training=False)
+    obs = env.reset(np.random.default_rng(0))
+    with torch.no_grad():
+        h_logits, _ = tr.h_policy(obs)
+        v_logits, _ = tr.v_policy(obs, h_logits.argmax(-1))
+        sel, cand = tr.v_policy.cand_enc(obs.feats, obs.positions, obs.video)
+        a = int(h_logits.argmax())
+        gains = tr.v_policy.cand_enc.gains(sel[0, a], cand[0, a])
+    assert v_logits.shape == (1, 4) and h_logits.shape == (1, cfg.K)
+    assert int(v_logits.argmax()) == int(gains.argmax())  # large beta: the move with the best predicted gain wins
+    _, final, steps = tr.summarise(video, 0)
+    assert np.all(np.diff(final) > 0)

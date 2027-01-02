@@ -31,3 +31,29 @@ def test_knapsack_matches_brute_force():
         chosen = knapsack(v, w, cap)
         assert sum(w[i] for i in chosen) <= cap
         assert abs(sum(v[i] for i in chosen) - best) < 1e-9
+
+
+def test_select_clips_spreads_over_scenes_and_fills_budget():
+    from app.pipeline import select_clips
+
+    spans = [(0, 5), (5, 10), (10, 15), (15, 20), (20, 25), (25, 30), (30, 35), (35, 40), (40, 46.8)]
+    keys = [0.5, 1.0, 1.5, 11.0, 15.5, 17.5, 27.0, 35.5, 41.5, 44.0]  # dense cluster in the first scene
+    budget = 0.15 * 46.8
+    clips = select_clips(keys, spans, budget)
+    total = sum(c["end"] - c["start"] for c in clips)
+    assert abs(total - budget) < 1e-6  # budget used exactly
+    assert len(clips) >= 4 and len({c["scene"] for c in clips}) >= 4  # several parts of the video
+    assert clips[0]["keyframes"] == 3  # the dense group is one clip, not three
+    for c in clips:  # inside its scene, sensible length, in time order without overlap
+        a, b = spans[c["scene"]]
+        assert a - 1e-9 <= c["start"] < c["end"] <= b + 1e-9
+        assert c["end"] - c["start"] <= 4.0 + 1e-9
+    assert all(p["end"] <= q["start"] + 1e-9 for p, q in zip(clips, clips[1:]))
+    assert select_clips(keys, spans, budget) == clips  # deterministic
+
+
+def test_select_clips_single_scene_video():
+    from app.pipeline import select_clips
+
+    clips = select_clips([1.0, 1.2, 1.4], [(0.0, 8.0)], 1.2)
+    assert len(clips) == 1 and abs(clips[0]["end"] - clips[0]["start"] - 1.2) < 1e-9

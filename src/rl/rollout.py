@@ -28,6 +28,7 @@ class Trajectory:
     a_v: list[int] = field(default_factory=list)
     r_h: list[float] = field(default_factory=list)
     r_v: list[float] = field(default_factory=list)
+    v_masks: list[torch.Tensor] = field(default_factory=list)  # each (1, 4) bool; only with mask_invalid
     done: bool = False
     final_obs: Observation | None = None
 
@@ -45,9 +46,11 @@ def rollout(
     v_policy: VerticalPolicy,
     T: int,
     rng: np.random.Generator,
+    mask_invalid: bool = False,
 ) -> Trajectory:
     """Sample one episode with both policies. Both a_h and a_v are executed at every step
-    (see docs/methodology.md)."""
+    (see docs/methodology.md). With ``mask_invalid`` (our change, not the paper) the vertical policy can only pick
+    moves that keep the frames ordered, so the episode runs T steps instead of ending at the first crossing."""
     traj = Trajectory()
     obs = env.reset(rng)
     traj.video = obs.video
@@ -55,6 +58,12 @@ def rollout(
         h_logits, _ = h_policy(obs)
         a_h = Categorical(logits=h_logits).sample()
         v_logits, _ = v_policy(obs, a_h)
+        if mask_invalid:
+            mask = torch.as_tensor(env.valid_moves(int(a_h))).unsqueeze(0)
+            if not mask.any():
+                mask = torch.ones_like(mask)
+            traj.v_masks.append(mask)
+            v_logits = v_logits.masked_fill(~mask, float("-inf"))
         a_v = Categorical(logits=v_logits).sample()
         res = env.step(int(a_h), int(a_v), torch.softmax(h_logits, dim=-1))
         traj.feats.append(obs.feats)
@@ -80,6 +89,8 @@ def evaluate_actions(traj: Trajectory, h_policy: HorizontalPolicy, v_policy: Ver
         return Categorical(logits=logits).log_prob(a_h), values
     if active == "vertical":
         logits, values = v_policy(obs, a_h)
+        if traj.v_masks:
+            logits = logits.masked_fill(~torch.cat(traj.v_masks), float("-inf"))
         return Categorical(logits=logits).log_prob(torch.tensor(traj.a_v)), values
     raise ValueError(active)
 
@@ -91,6 +102,7 @@ def greedy_summary(
     v_policy: VerticalPolicy,
     T: int,
     rng: np.random.Generator,
+    mask_invalid: bool = False,
 ) -> tuple[np.ndarray, np.ndarray, int]:
     """Deterministic inference: argmax actions from a seeded initial summary.
 
@@ -103,6 +115,10 @@ def greedy_summary(
         h_logits, _ = h_policy(obs)
         a_h = h_logits.argmax(dim=-1)
         v_logits, _ = v_policy(obs, a_h)
+        if mask_invalid:
+            mask = torch.as_tensor(env.valid_moves(int(a_h))).unsqueeze(0)
+            if mask.any():
+                v_logits = v_logits.masked_fill(~mask, float("-inf"))
         res = env.step(int(a_h), int(v_logits.argmax(dim=-1)), torch.softmax(h_logits, dim=-1))
         steps += 1
         if res.done:

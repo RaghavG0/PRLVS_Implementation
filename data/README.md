@@ -24,6 +24,23 @@ Expected result: `data/eccv16_dataset_summe_google_pool5.h5`, 37,099,544 bytes,
 25 groups `video_1` … `video_25`. `pytest tests/test_real_data.py` checks the
 structure.
 
+## Extra training videos (Augmented setting)
+
+The paper's Table 5 "Augmented" setting (following Zhang et al. [8]) adds TVSum, OVP and YouTube videos to the
+training set. The same eccv16 GoogLeNet files for all four datasets are in the zip linked from the DSR-RL README
+(Google Drive id `1uqzcoOrBx9MEj4RUImFgVdal6TPK3UNl`, 173.5 MB). Its SumMe file is byte-identical to ours
+(sha1 `1c96e6e1…`), and its TVSum file matches the PGL-SUM copy (sha1 `f2f89841…`).
+
+```bash
+mkdir -p data/extra /tmp/vsum && cd /tmp/vsum
+curl -L -o d.zip "https://drive.usercontent.google.com/download?id=1uqzcoOrBx9MEj4RUImFgVdal6TPK3UNl&export=download&confirm=t"
+unzip d.zip && cp eccv16_dataset_{tvsum,ovp,youtube}_google_pool5.h5 ~/prlvs_implementation/data/extra/
+cd ~/prlvs_implementation && python scripts/prepare_extra_data.py   # adds KTS shots to OVP/YouTube
+```
+
+OVP (50 videos) and YouTube (39) have only features and human scores. `prepare_extra_data.py` adds KTS shots and
+uses each file's own binary summary as the single "annotator". These videos are used **for training only**.
+
 ## Splits
 
 `splits/summe_5fold.json` (committed) holds 5 disjoint test folds of 5 videos,

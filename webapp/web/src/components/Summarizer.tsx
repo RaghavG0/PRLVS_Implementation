@@ -240,12 +240,11 @@ function Progress({ phase, serverWaking }: { phase: Extract<Phase, { kind: "uplo
 
 function Result({ phase, onReset }: { phase: Extract<Phase, { kind: "done" }>; onReset: () => void }) {
   const { result: r, id, url } = phase;
-  const kept = r.shots.filter((s) => s.chosen);
   const total = Object.values(r.timings).reduce((a, b) => a + b, 0);
   const T = r.input_seconds;
   const stats = [
     { label: "Summary length", value: `${r.summary_seconds.toFixed(1)} s`, sub: `${Math.round((r.summary_seconds / T) * 100)}% of ${T.toFixed(0)} s` },
-    { label: "Shots kept", value: `${kept.length} of ${r.shots.length}`, sub: `${r.sampled_frames} frames sampled` },
+    { label: "Clips", value: `${r.clips.length}`, sub: `from ${r.shots.length} scenes` },
     { label: "Key frames moved", value: `${r.frames_changed} of ${r.keyframes_final.length}`, sub: `${r.policy_steps} policy step${r.policy_steps === 1 ? "" : "s"}` },
     { label: "Processing time", value: `${total.toFixed(1)} s`, sub: `features ${r.timings.features?.toFixed(1)} s` },
   ];
@@ -281,9 +280,17 @@ function Result({ phase, onReset }: { phase: Extract<Phase, { kind: "done" }>; o
           {r.shots.map((s, i) => (
             <div
               key={i}
-              title={`${fmt(s.start)}–${fmt(s.end)}${s.chosen ? " · kept" : ""}`}
-              className={`absolute top-5 bottom-5 rounded-sm ${s.chosen ? "bg-gradient-to-r from-indigo-400 to-sky-400" : "bg-white/15"}`}
+              title={`scene ${fmt(s.start)}–${fmt(s.end)}`}
+              className="absolute top-5 bottom-5 rounded-sm bg-white/15"
               style={{ left: `${(s.start / T) * 100}%`, width: `calc(${((s.end - s.start) / T) * 100}% - 2px)` }}
+            />
+          ))}
+          {r.clips.map((c, i) => (
+            <div
+              key={`c${i}`}
+              title={`clip ${c.start.toFixed(1)}–${c.end.toFixed(1)} s · ${c.keyframes} key frame${c.keyframes === 1 ? "" : "s"}`}
+              className="absolute top-4 bottom-4 rounded-sm bg-gradient-to-r from-indigo-400 to-sky-400"
+              style={{ left: `${(c.start / T) * 100}%`, width: `max(3px, ${((c.end - c.start) / T) * 100}%)` }}
             />
           ))}
           {r.keyframes_start.map((t, i) => (
@@ -295,8 +302,8 @@ function Result({ phase, onReset }: { phase: Extract<Phase, { kind: "done" }>; o
         </div>
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
           <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-sm bg-gradient-to-r from-indigo-400 to-sky-400" />kept shot</span>
-            <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-sm bg-white/15" />other shot</span>
+            <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-sm bg-gradient-to-r from-indigo-400 to-sky-400" />clip in summary</span>
+            <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-sm bg-white/15" />scene (shot)</span>
             <span className="inline-flex items-center gap-1.5"><span className="h-3 w-0.5 bg-slate-500" />random start frame</span>
             <span className="inline-flex items-center gap-1.5"><span className="h-3 w-0.5 bg-amber-300" />key frame after PRLVS</span>
           </span>

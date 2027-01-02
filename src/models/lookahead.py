@@ -28,7 +28,8 @@ def candidate_positions(positions: torch.Tensor, n: int, tau_l: int | str, tau_s
 
 
 class CandidateEncoder(nn.Module):
-    def __init__(self, feat_dim: int, hidden_dim: int, tau_l: int | str, tau_s: int, aux: bool = False) -> None:
+    def __init__(self, feat_dim: int, hidden_dim: int, tau_l: int | str, tau_s: int, aux: bool = False,
+                 guided_beta: float = 0.0) -> None:
         super().__init__()
         self.proj = nn.Linear(feat_dim, hidden_dim)
         self.tau_l, self.tau_s = tau_l, tau_s
@@ -36,6 +37,13 @@ class CandidateEncoder(nn.Module):
         # human importance score of a frame from proj(frame), so the embeddings the lookahead heads compare carry
         # "how important is this frame" information. It never sees test labels and adds no input at test time.
         self.imp = nn.Sequential(nn.Tanh(), nn.Linear(hidden_dim, 1)) if aux else None
+        # Importance guidance (our extension): the heads' logits get + beta * (predicted importance gain of the move).
+        # beta is learned by RL; its initial value makes the untrained policy follow the importance head.
+        self.beta = nn.Parameter(torch.tensor(float(guided_beta))) if guided_beta > 0 else None
+
+    def gains(self, sel_emb: torch.Tensor, cand_emb: torch.Tensor) -> torch.Tensor:
+        """sel_emb (..., H), cand_emb (..., 4, H) -> predicted importance(candidate) - importance(current): (..., 4)."""
+        return self.imp(cand_emb).squeeze(-1) - self.imp(sel_emb)
 
     def importance(self, frames: torch.Tensor) -> torch.Tensor:
         """(N, D) frame features -> (N,) predicted importance."""

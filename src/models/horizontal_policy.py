@@ -29,5 +29,8 @@ class HorizontalPolicy(nn.Module):
         tokens, summary = self.encoder(obs)
         if self.lookahead is not None:
             sel_emb, cand_emb = self.cand_enc(obs.feats, obs.positions, obs.video)
-            return self.look_head(tokens, sel_emb, cand_emb), self.critic(summary).squeeze(-1)
+            logits = self.look_head(tokens, sel_emb, cand_emb)
+            if self.cand_enc.beta is not None:  # importance guidance: best predicted gain of each frame's moves
+                logits = logits + self.cand_enc.beta * self.cand_enc.gains(sel_emb, cand_emb).max(dim=-1).values
+            return logits, self.critic(summary).squeeze(-1)
         return self.actor(tokens).squeeze(-1), self.critic(summary).squeeze(-1)

@@ -29,5 +29,9 @@ class VerticalPolicy(nn.Module):
         anchor = tokens[rows, a_h]  # (B, H)
         if self.lookahead is not None:
             sel_emb, cand_emb = self.cand_enc(obs.feats, obs.positions, obs.video)
-            return self.look_head(anchor, sel_emb[rows, a_h], cand_emb[rows, a_h]), self.critic(anchor).squeeze(-1)
+            a_sel, a_cand = sel_emb[rows, a_h], cand_emb[rows, a_h]
+            logits = self.look_head(anchor, a_sel, a_cand)
+            if self.cand_enc.beta is not None:  # importance guidance: predicted gain of each move
+                logits = logits + self.cand_enc.beta * self.cand_enc.gains(a_sel, a_cand)
+            return logits, self.critic(anchor).squeeze(-1)
         return self.actor(anchor), self.critic(anchor).squeeze(-1)

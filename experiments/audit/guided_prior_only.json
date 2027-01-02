@@ -1,0 +1,30 @@
+{
+ "prlvs_guided_aug": {
+  "0": {
+   "prior_only": 33.6,
+   "full_run": 35.77,
+   "best_epoch": 30
+  },
+  "1": {
+   "prior_only": 43.65,
+   "full_run": 43.65,
+   "best_epoch": 0
+  },
+  "2": {
+   "prior_only": 40.98,
+   "full_run": 40.98,
+   "best_epoch": 0
+  },
+  "3": {
+   "prior_only": 22.86,
+   "full_run": 26.1,
+   "best_epoch": 15
+  },
+  "4": {
+   "prior_only": 42.0,
+   "full_run": 42.0,
+   "best_epoch": 0
+  },
+  "mean_prior_only": 36.62
+ }
+}

@@ -67,6 +67,16 @@ def run_fold(
     val_curve = []
     history = []
     t0 = time.time()
+    pretrain = None
+    if cfg.pretrain_importance_updates > 0:
+        losses = trainer.pretrain_importance(train, cfg.pretrain_importance_updates)
+        pretrain = {"updates": len(losses), "first_100_loss": float(np.mean(losses[:100])), "last_100_loss": float(np.mean(losses[-100:]))}
+        log.info("%s fold=%d pretrained importance: loss %.4f -> %.4f", cfg.name, fold, pretrain["first_100_loss"], pretrain["last_100_loss"])
+        if val_keys:  # epoch 0 = the importance-guided policy before any RL; it can be the selected model
+            f_val = val_score()
+            val_curve.append((0, f_val))
+            best = {"f": f_val, "epoch": 0,
+                    "state": (copy.deepcopy(trainer.h_policy.state_dict()), copy.deepcopy(trainer.v_policy.state_dict()))}
     for epoch in range(cfg.epochs):
         stats = trainer.train_epoch(train)
         stats["epoch"] = epoch + 1
@@ -123,6 +133,7 @@ def run_fold(
         "train_keys": train_keys,
         "extra_train_keys": extra_keys,
         "model_selection": selection,
+        "importance_pretraining": pretrain,
         "test_keys": test_keys,
         "train_seconds": train_seconds,
         "n_parameters": sum(p.numel() for p in list(trainer.h_policy.parameters()) + list(trainer.v_policy.parameters())),

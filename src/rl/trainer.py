@@ -124,6 +124,24 @@ class PRLVSTrainer:
             "episode_len": float(len(traj)),
         }
 
+    def pretrain_importance(self, videos: list[Video], updates: int, lr: float = 1e-3) -> list[float]:
+        """Supervised pre-training of both candidate encoders' importance heads on training videos (our extension)."""
+        encs = [self.h_policy.cand_enc, self.v_policy.cand_enc]
+        params = [p for e in encs for n, p in e.named_parameters() if n != "beta"]
+        opt = torch.optim.Adam(params, lr=lr, weight_decay=self.cfg.weight_decay)
+        losses = []
+        for i in range(updates):
+            video = videos[int(self.rng.integers(len(videos)))]
+            gt = np.asarray(video.gtscore, dtype=np.float32)
+            target = torch.from_numpy((gt - gt.min()) / (gt.max() - gt.min() + 1e-8))
+            x = torch.from_numpy(video.features)
+            loss = sum(F.mse_loss(e.importance(x), target) for e in encs) / len(encs)
+            opt.zero_grad(set_to_none=True)
+            loss.backward()
+            opt.step()
+            losses.append(float(loss.detach()))
+        return losses
+
     def train_epoch(self, videos: list[Video]) -> dict[str, float]:
         order = self.rng.permutation(len(videos))
         stats = [self.train_step(videos[i]) for i in order]

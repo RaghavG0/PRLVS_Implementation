@@ -127,3 +127,29 @@ def test_aux_importance_loss_trains_importance_head(video):
     from src.models.actor_critic import build_policies
     h, _ = build_policies(Config(name="plain", lookahead=True))
     assert h.cand_enc.imp is None
+
+
+def test_importance_guided_policy_follows_pretrained_head(video):
+    import numpy as np
+    import torch
+
+    from src.config import Config
+    from src.rl.trainer import PRLVSTrainer
+
+    cfg = Config(name="guided", lookahead=True, aux_importance=1.0, guided_beta=50.0, pretrain_importance_updates=200,
+                 mask_invalid=True, T=10, r_h_mode="f_score", r_v_mode="f_score")
+    tr = PRLVSTrainer(cfg, 0)
+    losses = tr.pretrain_importance([video], 200)
+    assert np.mean(losses[-20:]) < np.mean(losses[:20])
+    env = tr.make_env(video, training=False)
+    obs = env.reset(np.random.default_rng(0))
+    with torch.no_grad():
+        h_logits, _ = tr.h_policy(obs)
+        v_logits, _ = tr.v_policy(obs, h_logits.argmax(-1))
+        sel, cand = tr.v_policy.cand_enc(obs.feats, obs.positions, obs.video)
+        a = int(h_logits.argmax())
+        gains = tr.v_policy.cand_enc.gains(sel[0, a], cand[0, a])
+    assert v_logits.shape == (1, 4) and h_logits.shape == (1, cfg.K)
+    assert int(v_logits.argmax()) == int(gains.argmax())  # large beta: the move with the best predicted gain wins
+    _, final, steps = tr.summarise(video, 0)
+    assert np.all(np.diff(final) > 0)

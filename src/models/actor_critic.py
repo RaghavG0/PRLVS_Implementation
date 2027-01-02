@@ -17,6 +17,6 @@ def build_policies(cfg: Config) -> tuple[HorizontalPolicy, VerticalPolicy]:
 
     if not cfg.lookahead:
         return HorizontalPolicy(enc(), cfg.hidden_dim), VerticalPolicy(enc(), cfg.hidden_dim)
-    h_look = (CandidateEncoder(cfg.feat_dim, cfg.hidden_dim, cfg.tau_l_value, cfg.tau_s, cfg.aux_importance > 0), LookaheadHorizontalHead(cfg.hidden_dim))
-    v_look = (CandidateEncoder(cfg.feat_dim, cfg.hidden_dim, cfg.tau_l_value, cfg.tau_s, cfg.aux_importance > 0), LookaheadVerticalHead(cfg.hidden_dim))
+    h_look = (CandidateEncoder(cfg.feat_dim, cfg.hidden_dim, cfg.tau_l_value, cfg.tau_s, cfg.aux_importance > 0, cfg.guided_beta), LookaheadHorizontalHead(cfg.hidden_dim))
+    v_look = (CandidateEncoder(cfg.feat_dim, cfg.hidden_dim, cfg.tau_l_value, cfg.tau_s, cfg.aux_importance > 0, cfg.guided_beta), LookaheadVerticalHead(cfg.hidden_dim))
     return HorizontalPolicy(enc(), cfg.hidden_dim, h_look), VerticalPolicy(enc(), cfg.hidden_dim, v_look)

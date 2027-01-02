@@ -174,3 +174,57 @@ One fold has a noise level of about ±2 F, so none of these shows clear learning
 setting; paper PRLVS gets 33.0 here. More data on its own does not help the RL policy. It does help a supervised
 importance model, which sets the realistic target: about 38–39% with PRLVS-style moves, and about 41% with free
 selection of 10 frames.
+
+## 7. Importance-guided PRLVS (our extension): 5 folds, Augmented setting
+
+Section 6 shows that the policy never learns *which frames matter*, and that a learned importance score with
+bigger moves has a ceiling of about 38.6. So we give the policies that knowledge directly and keep the PRLVS core:
+two policies (anchor + move), A2C, alternating updates every E_c = 10, and the progressive reward.
+
+- The candidate encoders of both policies get an importance head, pre-trained for 1,600 updates (lr 1e-3, MSE
+  to min-max scaled `gtscore`) on the fold's training videos only: SumMe train minus 4 validation videos, plus
+  TVSum/OVP/YouTube.
+- The policies' logits get `+ beta * (predicted importance of the candidate frame - of the current frame)`.
+  `beta` is learned, initialised to 20. The horizontal policy uses each frame's best move gain.
+- RL then trains both policies with the ΔF reward for both (as in Section 4), with the auxiliary importance
+  loss kept on, masked invalid moves, T = 20, big move N/10, lr 1e-4 and 40 epochs.
+- Model selection: best F on the 4 validation videos, checked at epoch 0 (the guided policy before RL) and
+  every 5 epochs. Test videos are never used.
+- N/10 was chosen from the guided-ceiling diagnostic, which ran on the test folds. This is a test-informed
+  design choice and we disclose it. N/20 scored almost the same (38.1 vs 38.6).
+
+Configs: `prlvs_guided_aug.yaml` (LSTM), `prlvs_guided_cross_aug.yaml` (cross-attention). Seed 0.
+
+| | Fold 0 | 1 | 2 | 3 | 4 | Mean F | Δ random |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Random key frames (starting summaries) | 33.98 | 39.57 | 35.68 | 27.78 | 41.43 | 35.69 | 0 |
+| Guided prior only, no RL (`audit/guided_prior_only.py`) | 33.60 | 43.65 | 40.98 | 22.86 | 42.00 | 36.62 | +0.93 |
+| **Guided PRLVS, LSTM** (best-validation model) | 35.77 | 43.65 | 40.98 | 26.10 | 42.00 | **37.70** | **+2.01** |
+| same, last epoch (no model selection) | 36.16 | 43.10 | 38.68 | 27.20 | 42.20 | 37.47 | +1.78 |
+| **Guided PRLVS, cross-attention** (best-validation) | 35.05 | 42.56 | 40.98 | 25.57 | 42.00 | **37.23** | **+1.55** |
+| same, last epoch | 34.20 | 42.38 | 39.17 | 24.37 | 44.38 | 36.90 | +1.21 |
+| Paper PRLVS, Augmented setting (paper Table 5) | | | | | | 49.7 | |
+
+The selected epochs were [30, 0, 0, 15, 0] for the LSTM and [25, 35, 0, 5, 0] for cross-attention. Epoch 0 is
+the guided policy before RL. The prior-only run reproduces the full run exactly on the folds where epoch 0 was
+chosen (43.65, 40.98, 42.00), which checks that it is deterministic.
+
+**Per-video test** (`audit/paired_vs_random.py`, 25 videos, one training seed):
+
+| Config | Mean Δ vs random | 95% bootstrap CI | Wilcoxon p | Videos better / worse |
+|---|---:|---|---:|---|
+| Guided PRLVS, LSTM | +2.01 | −0.53 to +5.00 | 0.60 | 12 / 13 |
+| Guided PRLVS, cross-attention | +1.55 | −1.03 to +4.58 | 0.73 | 11 / 14 |
+| `prlvs_sv_lr1e4` (Section 4) | +0.96 | +0.07 to +1.93 | 0.10 | 13 / 7 |
+| `prlvs_baseline` (paper, canonical) | +0.52 | −1.06 to +2.03 | 0.22 | 14 / 6 |
+
+**Reading.**
+
+- Importance guidance gives the largest mean gain of anything we tried: 37.7%, or +2.0 over random on 4 of 5
+  folds. RL adds about +1.1 on top of the guided prior, so the RL part does contribute.
+- The gain is not significant. It comes from a few videos with large gains, about as many videos get worse, and
+  the CI includes 0. Only one training seed was run.
+- Cross-attention does not beat the LSTM (−0.5). On folds where validation picked epoch 0 the two are identical,
+  because the guidance term sets the actions.
+- The result sits where Section 6 predicted (ceiling ≈ 38.6), and 12 points below the paper's 49.7 for the
+  same setting.

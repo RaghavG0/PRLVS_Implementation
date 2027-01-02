@@ -29,6 +29,7 @@ class Config:
     hidden_dim: int = 256
     attn_heads: int = 4  # extension only
     attn_ffn_dim: int = 512  # extension only
+    lookahead: bool = False  # extension only: policies see the candidate frames of each move (src/models/lookahead.py)
 
     # environment (paper §3.1, §4.3)
     K: int = 10
@@ -38,7 +39,21 @@ class Config:
 
     # rewards (paper §3.2)
     r_vr_mode: str = "drdsn"  # drdsn | literal  (Eq. 4 is ambiguous)
-    r_h_mode: str = "log"  # log | literal      (Eq. 7 literal is ~1e-10)
+    r_h_mode: str = "log"  # log | literal | f_score   (Eq. 7 literal is ~1e-10; f_score = PRLVS-s, Table 4)
+    # PRLVS-s (paper §4.4.3): "replace the unsupervised reward r_h with a supervised reward which calculates the
+    # F-score between generated summary and the ground truth". r_h_t = F_t - F_{t-1} (progressive, like Eq. 7).
+    f_reward_reduce: str = "max"  # F against annotators: max (SumMe protocol) | mean
+    # What the supervised reward measures. "f_score" = paper's PRLVS-s. "gtscore" = our denser variant: the mean human
+    # importance score (h5 gtscore) of the K selected frames, so every move that lands on a better frame is rewarded.
+    sup_signal: str = "f_score"
+    # Our extension of PRLVS-s (NOT in the paper): the vertical policy also gets r_v_t = F_t - F_{t-1}
+    # instead of Eq. 3-5. "unsupervised" = paper.
+    r_v_mode: str = "unsupervised"
+
+    # model selection (not in paper): hold out this many training videos per fold as validation, evaluate every
+    # val_every epochs, keep the best-validation checkpoint. 0 = last epoch only (main study).
+    val_videos: int = 0
+    val_every: int = 10
 
     # optimisation (paper §4.3, Algorithm 1)
     epochs: int = 300
@@ -90,8 +105,16 @@ def validate(cfg: Config) -> None:
         raise ValueError(f"encoder must be lstm|self_attention|cross_attention, got {cfg.encoder}")
     if cfg.r_vr_mode not in {"drdsn", "literal"}:
         raise ValueError(f"r_vr_mode must be drdsn|literal, got {cfg.r_vr_mode}")
-    if cfg.r_h_mode not in {"log", "literal"}:
-        raise ValueError(f"r_h_mode must be log|literal, got {cfg.r_h_mode}")
+    if cfg.r_h_mode not in {"log", "literal", "f_score"}:
+        raise ValueError(f"r_h_mode must be log|literal|f_score, got {cfg.r_h_mode}")
+    if cfg.r_v_mode not in {"unsupervised", "f_score"}:
+        raise ValueError("r_v_mode must be unsupervised|f_score")
+    if cfg.r_v_mode == "f_score" and cfg.r_h_mode != "f_score":
+        raise ValueError("r_v_mode=f_score requires r_h_mode=f_score")
+    if cfg.sup_signal not in {"f_score", "gtscore"}:
+        raise ValueError("sup_signal must be f_score|gtscore")
+    if cfg.f_reward_reduce not in {"max", "mean"}:
+        raise ValueError("f_reward_reduce must be max|mean")
     if cfg.K < 2:
         raise ValueError("K must be >= 2")
     if cfg.hidden_dim % cfg.attn_heads != 0:

@@ -1,0 +1,25 @@
+# Our extension (not in the paper): F-score reward for both policies + lookahead heads (policies see the candidate frames of each move), lr 1e-4.
+# Model selection on 4 held-out training videos per fold (not in paper; test videos are never used).
+name: prlvs_sv_look_lr1e4
+encoder: lstm
+lookahead: true
+K: 10
+feat_dim: 1024
+hidden_dim: 256
+tau_l: n_over_50
+tau_s: 1
+T: 50
+r_vr_mode: drdsn
+r_h_mode: f_score
+r_v_mode: f_score
+f_reward_reduce: max
+epochs: 300
+lr: 1.0e-4
+weight_decay: 1.0e-5
+gamma: 0.99
+E_c: 10
+grad_clip: 1.0
+summary_proportion: 0.15
+eval_inits: 5
+val_videos: 4
+val_every: 10

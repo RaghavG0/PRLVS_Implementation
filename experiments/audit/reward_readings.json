@@ -1,0 +1,32 @@
+{
+ "far=2_rep=drdsn": {
+  "F_of_reward_optimal_frames": 34.16,
+  "reward_random": 0.785,
+  "reward_optimum": 0.815
+ },
+ "far=2_rep=literal": {
+  "F_of_reward_optimal_frames": 31.49,
+  "reward_random": 0.775,
+  "reward_optimum": 0.855
+ },
+ "far=20_rep=drdsn": {
+  "F_of_reward_optimal_frames": 34.2,
+  "reward_random": 0.725,
+  "reward_optimum": 0.796
+ },
+ "far=20_rep=literal": {
+  "F_of_reward_optimal_frames": 30.18,
+  "reward_random": 0.715,
+  "reward_optimum": 0.82
+ },
+ "far=None_rep=drdsn": {
+  "F_of_reward_optimal_frames": 37.3,
+  "reward_random": 0.486,
+  "reward_optimum": 0.574
+ },
+ "far=None_rep=literal": {
+  "F_of_reward_optimal_frames": 37.07,
+  "reward_random": 0.476,
+  "reward_optimum": 0.57
+ }
+}

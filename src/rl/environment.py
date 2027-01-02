@@ -39,6 +39,8 @@ class VideoSumEnv:
         r_vr_mode: str = "drdsn",
         r_h_mode: str = "log",
         include_video: bool = False,
+        f_score_fn=None,
+        r_v_mode: str = "unsupervised",
     ) -> None:
         self.features = torch.as_tensor(features, dtype=torch.float32)
         self.N = int(self.features.shape[0])
@@ -50,6 +52,10 @@ class VideoSumEnv:
         self.r_vr_mode = r_vr_mode
         self.r_h_mode = r_h_mode
         self.include_video = include_video
+        self.r_v_mode = r_v_mode
+        self.f_score_fn = f_score_fn  # PRLVS-s: sorted key frames -> F-score in [0, 1] against the ground truth
+        if r_h_mode == "f_score" and f_score_fn is None:
+            raise ValueError("r_h_mode='f_score' needs f_score_fn")
         self.selected = np.zeros(K, dtype=np.int64)
         self.info_prev = 0.0
 
@@ -60,7 +66,10 @@ class VideoSumEnv:
     def reset(self, rng: np.random.Generator) -> Observation:
         """Random initial summary (paper §3.2)."""
         self.selected = np.sort(rng.choice(self.N, size=self.K, replace=False))
-        self.info_prev = information(torch.full((self.K,), 1.0 / self.K), self.r_h_mode)
+        if self.r_h_mode == "f_score":
+            self.info_prev = float(self.f_score_fn(self.selected))
+        else:
+            self.info_prev = information(torch.full((self.K,), 1.0 / self.K), self.r_h_mode)
         return self.observation()
 
     def observation(self) -> Observation:
@@ -74,14 +83,21 @@ class VideoSumEnv:
     def step(self, a_h: int, a_v: int, h_probs: torch.Tensor) -> StepResult:
         if not 0 <= a_h < self.K or not 0 <= a_v < 4:
             raise ValueError(f"invalid action ({a_h}, {a_v})")
-        r_h, self.info_prev = horizontal_reward(h_probs, self.info_prev, self.r_h_mode)
+        supervised = self.r_h_mode == "f_score"
+        if not supervised:
+            r_h, self.info_prev = horizontal_reward(h_probs, self.info_prev, self.r_h_mode)
         old = int(self.selected[a_h])
         new = int(np.clip(old + self.deltas[a_v], 0, self.N - 1))
         candidate = self.selected.copy()
         candidate[a_h] = new
         if np.any(np.diff(candidate) <= 0):  # Eq. 15 keep-order (duplicates also invalid)
-            return StepResult(0.0, r_h, True, old, old)
+            return StepResult(0.0, 0.0 if supervised else r_h, True, old, old)
         self.selected = candidate
+        if supervised:  # PRLVS-s: r_h = F_t - F_{t-1}
+            f_now = float(self.f_score_fn(self.selected))
+            r_h, self.info_prev = f_now - self.info_prev, f_now
+        if supervised and self.r_v_mode == "f_score":  # our extension: same progressive F reward for pi_v
+            return StepResult(r_h, r_h, False, old, new)
         idx = torch.as_tensor(self.selected)
         r_v = vertical_reward(self.features[idx], self.selected, self.features, self.r_vr_mode)
         return StepResult(r_v, r_h, False, old, new)

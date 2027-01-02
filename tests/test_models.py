@@ -90,3 +90,24 @@ def test_cross_attention_cache_is_invalidated_by_updates():
     o2 = Observation(o.feats, o.positions, torch.randn(1, 40, 1024))  # different video, same shape
     with torch.no_grad():
         assert not torch.allclose(h(o2)[0], b)
+
+
+def test_lookahead_policies_shapes_and_candidate_order():
+    import torch
+
+    from src.config import Config
+    from src.models.actor_critic import build_policies
+    from src.models.encoders import Observation
+    from src.models.lookahead import candidate_positions
+
+    pos = torch.tensor([[0.0, 10.0, 99.0]])
+    c = candidate_positions(pos, 100, "n_over_50", 1)  # tau_l = 2
+    assert c[0, 1].tolist() == [8, 12, 9, 11] and c[0, 0, 0] == 0 and c[0, 2, 1] == 99  # clipped at the ends
+
+    cfg = Config(lookahead=True, K=3, feat_dim=16, hidden_dim=8, attn_heads=2)
+    h, v = build_policies(cfg)
+    video = torch.randn(1, 100, 16)
+    obs = Observation(feats=video[:, [0, 10, 99]].repeat(5, 1, 1), positions=pos.repeat(5, 1), video=video)
+    hl, hv = h(obs)
+    vl, vv = v(obs, torch.tensor([1, 0, 2, 1, 1]))
+    assert hl.shape == (5, 3) and hv.shape == (5,) and vl.shape == (5, 4) and vv.shape == (5,)

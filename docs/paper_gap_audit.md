@@ -48,6 +48,24 @@ the original repository: it evaluated on the test fold every 10 of 300 epochs an
    selectors to 46.4–47.8%. This does not prove the paper did that. The paper does not describe its splits or
    model selection, but it is exactly what the original repository's `train.py` did.
 
+### Every reading of the ambiguous reward
+
+`scripts/audit/reward_readings.py` searches for the key frames with the highest r_v under each reading. It tries
+the diversity distance rule at 2 (paper), 20 (DR-DSN) and off, and Eq. 4 in the DR-DSN and literal forms. It then
+scores those frames with the standard protocol.
+
+| Diversity rule | Eq. 4 reading | F of reward-optimal frames |
+|---|---|---:|
+| > 2 (paper) | DR-DSN | 34.2 |
+| > 2 (paper) | literal | 31.5 |
+| > 20 (DR-DSN) | DR-DSN | 34.2 |
+| > 20 (DR-DSN) | literal | 30.2 |
+| off | DR-DSN | 37.3 |
+| off | literal | 37.1 |
+
+No reading gets clearly above random (35.7 for random key frames, 40.8 for random scores). The horizontal reward
+depends only on the policy's probabilities in every reading, so it cannot prefer any frames.
+
 ## 3. Every deviation from the paper, and its effect
 
 | # | Item | Paper | Ours | Effect (measured or expected) |
@@ -65,9 +83,46 @@ the original repository: it evaluated on the test fold every 10 of 300 epochs an
 | 11 | Network topology | "LSTM, hidden 256" | two separate 1-layer LSTMs | unspecified in paper |
 | 12 | Data, features, K, lr, wd, batch, epochs, E_c | SumMe, GoogLeNet pool5, 10, 1e-5, 1e-5, 1, 300, 10 | same | none |
 
-## 4. What can reach paper level honestly
+## 4. Supervised-reward attempts (PRLVS-s and our extensions)
 
-The paper's own supervised variant, **PRLVS-s** (Table 4: 47.6% on SumMe), replaces r_h with an F-score reward
-against the ground truth. The ceiling row shows the pipeline can reach 60%+ when the frames are right. This is
-the one route where the same RL structure, and the attention extension on top of it, gets a reward that carries
-real signal. Model selection would use a validation split carved from the training videos, never test videos.
+**Ceiling check.** `scripts/audit/reachable_ceiling.py` starts from the same 5 test initialisations and greedily
+applies the paper's moves (±τ_l, ±τ_s) using the *true* F-score. It reaches 51.05% F at T = 10, 50 and 200
+(`experiments/audit/reachable_ceiling.json`). A policy that picked the right moves could therefore beat the paper's
+46.3% inside this framework, and within 10 moves.
+
+**Pilots.** Seed 0, 5 disjoint folds, SumMe, max-F. Each model was picked by the best F on 4 held-out
+*training* videos (checked every 10 epochs), never on test videos. "Δ random" is the mean per-fold difference
+from random key frames. Random key frames are the same 5 starting summaries the policy edits, so Δ = 0 means the
+policy did not improve on where it started.
+
+| Config | What it is | Folds | Mean F | Δ random | Folds > random by 0.5 |
+|---|---|---:|---:|---:|---:|
+| random key frames | starting summaries | 5 | 35.69 | 0 | – |
+| `prlvs_s` | paper's PRLVS-s: r_h = ΔF, paper lr 1e-5 | 5 | 36.01 | +0.32 | 2 |
+| `prlvs_sv_lr1e4` | ours: ΔF for both policies, lr 1e-4 | 5 | 36.64 | +0.96 | 2 |
+| `prlvs_sv_cross_lr1e4` | same + cross-attention (stopped early) | 4 | 34.07 | −0.18 | 1 |
+| `prlvs_sv_look_lr1e4` | same + lookahead heads (see below) | 5 | 36.39 | +0.70 | 3 |
+| `prlvs_gt_look_lr1e4` | lookahead + dense human-score reward (stopped early) | 2 | 37.40 | +0.63 | 1 |
+| `prlvs_gt_look_lr1e3` | same, lr 1e-3 (stopped early) | 2 | 36.62 | −0.15 | 0 |
+
+The **lookahead heads** (`src/models/lookahead.py`, our extension) let each policy see the features of the frames
+that each of the 4 moves would land on, instead of only the current frames. The paper's idea of "checking
+adjacent frames" suggests this, but the paper does not describe it. The **dense human-score reward** gives the
+change in the mean h5 `gtscore` of the K frames, so every move gets a signal (also our extension).
+
+**Reading.** No configuration clearly beats its own starting point. The best gains are under +1 F, and for every
+config at least two folds are at or below random. With one seed and 5 folds, that is not evidence of learning.
+Validation curves are noisy (±3 F between checks on 4 videos) and mostly peak early. Training on one video with
+lr 1e-3 does raise the episode return (0.007 → 0.036), so the optimiser works. The policy fails to
+*generalise* from 16 training videos. We did not run 3 seeds for any config, because none passed the pilot.
+
+## 5. Verdict
+
+- PRLVS as described (unsupervised) gives 36.0% F, the same as the random summaries it starts from. This is the
+  paper-faithful result.
+- The paper's own supervised variant, PRLVS-s (47.6% in Table 4), gives 36.0% here too.
+- Our extensions (ΔF for both policies, attention, lookahead heads, dense reward) give at most +1 F, which is not
+  significant.
+- The paper's 46.3% cannot be reached with what the paper describes under an evaluation that never looks at test
+  videos. The test-set checkpoint picking in the original code is enough to produce ~46–48% from random selectors
+  (Section 1).

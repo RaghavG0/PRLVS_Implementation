@@ -61,3 +61,41 @@ def test_env_terminates_on_order_violation(video):
 def test_env_rejects_short_video(video):
     with pytest.raises(ValueError):
         VideoSumEnv(video.features[:5], K=10)
+
+
+def test_supervised_horizontal_reward_is_f_score_difference():
+    import numpy as np
+
+    from src.rl.environment import VideoSumEnv
+
+    feats = np.random.default_rng(0).standard_normal((60, 8)).astype("float32")
+    calls = []
+
+    def f(sel):
+        calls.append(sel.copy())
+        return float(sel.sum()) / 1000.0  # any deterministic function of the key frames
+
+    env = VideoSumEnv(feats, K=4, r_h_mode="f_score", f_score_fn=f)
+    env.reset(np.random.default_rng(1))
+    before = float(env.selected.sum()) / 1000.0
+    import torch
+
+    res = env.step(3, 1, torch.full((4,), 0.25))  # move the last frame right by tau_l
+    if not res.done:
+        assert abs(res.r_h - (float(env.selected.sum()) / 1000.0 - before)) < 1e-9
+    else:
+        assert res.r_h == 0.0
+
+
+def test_supervised_reward_never_built_for_inference():
+    from src.config import Config
+    from src.rl.trainer import PRLVSTrainer
+
+    trainer = PRLVSTrainer(Config(r_h_mode="f_score"), seed=0)
+
+    class V:  # no labels available: make_env(training=False) must not touch them
+        features = __import__("numpy").random.default_rng(0).standard_normal((40, 1024)).astype("float32")
+        n_steps = 40
+
+    env = trainer.make_env(V(), training=False)
+    assert env.f_score_fn is None and env.r_h_mode == "log"
